@@ -15,10 +15,10 @@ alembic==1.13.0
 sqlalchemy[asyncio]==2.0.23
 
 # Vector Database
-qdrant-client==1.7.0
+qdrant-client==1.14.1
 
 # AI APIs
-anthropic==0.7.8
+anthropic==0.75.0  # cache_control support for prompt caching
 openai==1.54.0  # Updated for AsyncOpenAI and text-embedding-3 models
 
 # Retry mechanism

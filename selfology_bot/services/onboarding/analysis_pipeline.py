@@ -15,6 +15,7 @@ AnalysisPipeline - Единый интерфейс для анализа отв�
 
 import logging
 import asyncio
+import os
 from typing import Dict, Any, Optional
 from datetime import datetime
 from dataclasses import dataclass
@@ -81,6 +82,7 @@ class AnalysisPipeline:
         self.personality_extractor = None
         self.embedding_creator = None
         self.personality_dao = None
+        self.analysis_dao = None
 
         logger.info("📊 AnalysisPipeline created (not initialized yet)")
 
@@ -110,11 +112,25 @@ class AnalysisPipeline:
             if self.db_pool:
                 db_wrapper = PoolWrapper(self.db_pool)
                 self.personality_dao = DigitalPersonalityDAO(db_wrapper)
+
+                # Переиспользуем AnalysisDaoMixin для сохранения AI анализов (DRY)
+                from selfology_bot.database.analysis_dao import AnalysisDaoMixin
+
+                class _AnalysisDAO(AnalysisDaoMixin):
+                    """Lightweight wrapper для Mixin без OnboardingDAO"""
+                    def __init__(self, db_service):
+                        self.db = db_service
+
+                self.analysis_dao = _AnalysisDAO(db_wrapper)
             else:
                 logger.warning("⚠️ No db_pool - personality updates will be skipped")
 
-            # Инициализируем Qdrant коллекции
-            await self._setup_qdrant_collections()
+            # Инициализируем Qdrant коллекции (не блокирует pipeline)
+            try:
+                await self._setup_qdrant_collections()
+            except Exception as e:
+                logger.warning(f"⚠️ Qdrant setup failed, vectors disabled: {e}")
+                self.embedding_creator = None
 
             self._initialized = True
             logger.info("✅ AnalysisPipeline initialized with all components")
@@ -138,7 +154,8 @@ class AnalysisPipeline:
         user_id: int,
         question_data: Dict[str, Any],
         answer_text: str,
-        answer_history: Optional[list] = None
+        answer_history: Optional[list] = None,
+        answer_id: Optional[int] = None
     ) -> AnalysisResult:
         """
         Обработать ответ пользователя через полный пайплайн.
@@ -162,10 +179,25 @@ class AnalysisPipeline:
             logger.info(f"🔬 Starting analysis pipeline for user {user_id}")
 
             # ═══════════════════════════════════════════════════════════════
-            # ЭТАП 1: AI Анализ ответа
+            # ПОДГОТОВКА: Загрузка текущего профиля для контекстного анализа
             # ═══════════════════════════════════════════════════════════════
 
             user_context = self._build_user_context(user_id, answer_history)
+
+            # Добавляем текущий Big Five в контекст (Фаза 2: grounding)
+            if self.personality_dao:
+                try:
+                    existing = await self.personality_dao.get_personality(user_id)
+                    if existing:
+                        user_context["current_big_five"] = existing.get("personality_profile", {})
+                        user_context["total_answers"] = existing.get("total_answers_analyzed", 0)
+                        user_context["completeness_score"] = existing.get("completeness_score", 0)
+                except Exception as e:
+                    logger.debug(f"Could not load existing personality for context: {e}")
+
+            # ═══════════════════════════════════════════════════════════════
+            # ЭТАП 1: AI Анализ ответа
+            # ═══════════════════════════════════════════════════════════════
 
             ai_analysis = await self.answer_analyzer.analyze_answer(
                 question_data=question_data,
@@ -175,6 +207,21 @@ class AnalysisPipeline:
 
             result.ai_analysis = ai_analysis
             logger.info(f"✅ AI analysis complete for user {user_id}")
+
+            # ═══════════════════════════════════════════════════════════════
+            # ЭТАП 1.5: Сохранение AI анализа в answer_analysis
+            # (восстановленный шаг из старого orchestrator.py)
+            # ═══════════════════════════════════════════════════════════════
+
+            if answer_id and self.analysis_dao:
+                try:
+                    analysis_id = await self.analysis_dao.save_analysis_result(
+                        answer_id, ai_analysis
+                    )
+                    result.analysis_id = analysis_id
+                    logger.info(f"💾 Analysis saved: id={analysis_id} for answer {answer_id}")
+                except Exception as e:
+                    logger.warning(f"⚠️ Analysis save failed (non-blocking): {e}")
 
             # ═══════════════════════════════════════════════════════════════
             # ЭТАП 2: Извлечение и обновление цифровой личности
@@ -232,6 +279,22 @@ class AnalysisPipeline:
 
                 except Exception as e:
                     logger.error(f"❌ Vector creation failed for user {user_id}: {e}")
+
+            # ═══════════════════════════════════════════════════════════════
+            # ЭТАП 4: Инвалидация кеша досье (Фаза 4: быстрое обновление)
+            # ═══════════════════════════════════════════════════════════════
+
+            try:
+                import redis.asyncio as aioredis
+                redis_host = os.environ.get("REDIS_FSM_HOST", "localhost")
+                redis_port = int(os.environ.get("REDIS_FSM_PORT", "6379"))
+                r = aioredis.Redis(host=redis_host, port=redis_port, db=1)
+                await r.delete(f"dossier:{user_id}")
+                await r.delete(f"profile_cache:{user_id}")
+                await r.aclose()
+                logger.info(f"🔄 Caches invalidated for user {user_id} (dossier + profile)")
+            except Exception as e:
+                logger.debug(f"Dossier invalidation skipped: {e}")
 
             # ═══════════════════════════════════════════════════════════════
             # ФИНАЛ: Подсчёт времени и результат

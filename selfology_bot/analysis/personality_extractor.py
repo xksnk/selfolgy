@@ -24,6 +24,110 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# Единая точка правды: все 10 слоёв цифровой личности
+PERSONALITY_LAYERS = [
+    "identity", "interests", "goals", "barriers", "relationships",
+    "values", "current_state", "skills", "experiences", "health"
+]
+
+# Статическая часть промпта — одинаковая для ВСЕХ запросов.
+# Кешируется OpenAI автоматически (>1024 токенов, стабильный prefix).
+STATIC_EXTRACTION_PROMPT = """Ты — эксперт по психологическому анализу с 20-летним опытом клинической практики.
+Твоя задача — извлечь КОНКРЕТНУЮ информацию из ответа пользователя для построения его цифровой личности.
+
+## ПРИНЦИПЫ ИЗВЛЕЧЕНИЯ
+
+- Извлекай ФАКТЫ, не интерпретации. "Рисует акварелью по выходным" — ДА. "Высокая креативность" — НЕТ.
+- Используй ТОЧНЫЕ СЛОВА пользователя. Не перефразируй, не обобщай.
+- Если что-то подразумевается, но не сказано явно — НЕ добавляй.
+- Одна деталь лучше, чем три домысла.
+
+## КАТЕГОРИИ ИЗВЛЕЧЕНИЯ
+
+0. ИДЕНТИЧНОСТЬ (identity):
+   - Кем себя называет? Профессия, роль в жизни?
+   - Как себя определяет? ("Я предприниматель", "Я мама троих детей")
+   - Примеры: "программист", "интроверт", "перфекционист"
+
+1. ИНТЕРЕСЫ/УВЛЕЧЕНИЯ (interests):
+   - Конкретные хобби, занятия, увлечения
+   - Что делает в свободное время? Что нравится?
+   - Примеры: "рисование акварелью", "Python-боты", "йога"
+
+2. НАВЫКИ (skills):
+   - Конкретные умения и инструменты
+   - Профессиональные и бытовые навыки
+   - Примеры: "TypeScript", "лидерство", "готовка", "публичные выступления"
+
+3. ЦЕЛИ/ЖЕЛАНИЯ (goals):
+   - Конкретные планы и мечты (ближние и дальние)
+   - Примеры: "запустить стартап до лета", "выучить испанский", "похудеть на 10 кг"
+
+4. БАРЬЕРЫ/СТРАХИ (barriers):
+   - Что мешает достичь целей? Страхи, ограничения
+   - Примеры: "прокрастинация", "страх осуждения", "нет времени из-за работы"
+
+5. ОТНОШЕНИЯ (relationships):
+   - Кого упоминает? Какой тип отношений?
+   - Примеры: "жена", "партнёр по бизнесу", "терапевт", "бабушка"
+
+6. ЦЕННОСТИ (values):
+   - Что важно? Какими принципами руководствуется?
+   - Примеры: "честность", "свобода", "семья на первом месте"
+
+7. ЗДОРОВЬЕ (health):
+   - Физическое и ментальное состояние
+   - Примеры: "бессонница", "тревожность", "бегает по утрам", "не пьёт алкоголь"
+
+8. ТЕКУЩЕЕ СОСТОЯНИЕ (current_state):
+   - Чем занимается прямо сейчас в жизни?
+   - Примеры: "ищет работу", "учится в универе", "в декрете", "меняет профессию"
+
+9. ЖИЗНЕННЫЙ ОПЫТ (experiences):
+   - Значимые события, переломные моменты, достижения
+   - Примеры: "переезд в другую страну", "развод", "выгорание на работе", "первый бизнес"
+
+ФОРМАТ ОТВЕТА (строгий JSON):
+{
+  "identity": [
+    {"aspect": "профессия/роль/самоопределение", "description": "как описывает", "confidence": "low/medium/high"}
+  ],
+  "interests": [
+    {"activity": "название", "context": "контекст", "status": "active/inactive"}
+  ],
+  "skills": [
+    {"skill": "название", "level": "начальный/средний/высокий", "specifics": ["детали"]}
+  ],
+  "goals": [
+    {"goal": "цель", "type": "short_term/long_term", "priority": "low/medium/high"}
+  ],
+  "barriers": [
+    {"barrier": "название", "type": "physical/emotional/practical", "impact": "описание"}
+  ],
+  "relationships": [
+    {"person": "кто", "relationship": "тип отношений"}
+  ],
+  "values": [
+    {"value": "ценность", "context": "в какой области"}
+  ],
+  "health": [
+    {"aspect": "что", "condition": "состояние", "impact": "влияние"}
+  ],
+  "current_state": [
+    {"activity": "что делает", "status": "active/learning/inactive"}
+  ],
+  "experiences": [
+    {"event": "что произошло", "period": "когда (примерно)", "impact": "как повлияло"}
+  ],
+  "key_phrases": ["точные фразы из ответа, которые важны"]
+}
+
+ВАЖНО:
+- Используй точные слова из ответа
+- Не придумывай то, чего нет
+- Если категория пустая — верни пустой массив []
+- Все поля должны быть заполнены"""
+
 
 class PersonalityExtractor:
     """
@@ -88,6 +192,10 @@ class PersonalityExtractor:
                 existing_personality
             )
 
+            # Определяем источник: чат или онбординг
+            is_chat = question_text == "Свободный разговор с AI-коучем"
+            source = "chat" if is_chat else "onboarding"
+
             # Вызываем OpenAI API
             if self.openai_client:
                 extracted_data = await self._call_openai_extraction(extraction_prompt)
@@ -96,6 +204,15 @@ class PersonalityExtractor:
                 # Fallback: правила без AI
                 extracted_data = self._rule_based_extraction(user_answer, question_metadata)
                 self.stats["fallback_used"] += 1
+
+            # Добавляем source и created_at к каждому элементу (для отслеживания свежести)
+            today = datetime.now().strftime("%Y-%m-%d")
+            for layer_name, items in extracted_data.items():
+                if isinstance(items, list):
+                    for item in items:
+                        if isinstance(item, dict):
+                            item.setdefault("source", source)
+                            item.setdefault("created_at", today)
 
             self.stats["successful_extractions"] += 1
 
@@ -113,134 +230,48 @@ class PersonalityExtractor:
         existing_personality: Optional[Dict[str, Any]]
     ) -> str:
         """
-        Построить промпт для извлечения информации
-
-        КРИТИЧНО: Промпт должен требовать КОНКРЕТИКУ, не абстракцию
+        Построить динамическую часть промпта (вопрос + ответ).
+        Статическая часть (инструкции + категории) — в STATIC_EXTRACTION_PROMPT.
         """
-
         domain = question_metadata.get("classification", {}).get("domain", "GENERAL")
 
-        prompt = f"""Ты - эксперт по психологическому анализу. Твоя задача - извлечь КОНКРЕТНУЮ информацию из ответа пользователя для построения его цифровой личности.
-
-ВОПРОС ({domain}): "{question_text}"
-
-ОТВЕТ ПОЛЬЗОВАТЕЛЯ: "{user_answer}"
-
-ЗАДАЧА: Извлеки конкретную информацию. НЕ делай общих выводов типа "высокая рефлексивность". ТОЛЬКО конкретные факты.
-
-Извлеки информацию по следующим категориям (только если есть в ответе):
-
-0. ИДЕНТИЧНОСТЬ (identity):
-   - Кем себя описывает?
-   - Профессия/роль?
-   - Как себя воспринимает?
-   - Самоопределение?
-
-1. ИНТЕРЕСЫ/УВЛЕЧЕНИЯ (interests):
-   - Что пользователь любит делать?
-   - Какие хобби упоминает?
-   - Что его привлекает?
-
-2. НАВЫКИ (skills):
-   - Какие умения упоминает?
-   - Что умеет делать?
-   - Какие технологии/инструменты использует?
-
-3. ЦЕЛИ/ЖЕЛАНИЯ (goals):
-   - Чего хочет достичь?
-   - О чём мечтает?
-   - Какие планы упоминает?
-
-4. БАРЬЕРЫ/СТРАХИ (barriers):
-   - Что мешает?
-   - Чего боится/стесняется?
-   - Какие ограничения упоминает?
-
-5. ОТНОШЕНИЯ (relationships):
-   - Кто важен для пользователя?
-   - Кого упоминает?
-   - Какие отношения описывает?
-
-6. ЦЕННОСТИ (values):
-   - Что важно для пользователя?
-   - Какие принципы упоминает?
-
-7. ЗДОРОВЬЕ (health):
-   - Физическое состояние?
-   - Ментальное состояние?
-   - Ограничения/проблемы?
-
-8. ТЕКУЩЕЕ СОСТОЯНИЕ (current_state):
-   - Чем занимается сейчас?
-   - Что активно делает?
-   - Что забросил?
-
-ФОРМАТ ОТВЕТА (строгий JSON):
-{{
-  "identity": [
-    {{"aspect": "профессия/роль/самоопределение", "description": "как описывает", "confidence": "low/medium/high"}}
-  ],
-  "interests": [
-    {{"activity": "название", "context": "контекст", "status": "active/inactive"}}
-  ],
-  "skills": [
-    {{"skill": "название", "level": "начальный/средний/высокий", "specifics": ["детали"]}}
-  ],
-  "goals": [
-    {{"goal": "цель", "type": "short_term/long_term", "priority": "low/medium/high"}}
-  ],
-  "barriers": [
-    {{"barrier": "название", "type": "physical/emotional/practical", "impact": "описание"}}
-  ],
-  "relationships": [
-    {{"person": "кто", "relationship": "тип отношений"}}
-  ],
-  "values": [
-    {{"value": "ценность", "context": "в какой области"}}
-  ],
-  "health": [
-    {{"aspect": "что", "condition": "состояние", "impact": "влияние"}}
-  ],
-  "current_state": [
-    {{"activity": "что делает", "status": "active/learning/inactive"}}
-  ],
-  "key_phrases": ["точные фразы из ответа, которые важны"]
-}}
-
-ВАЖНО:
-- Используй точные слова из ответа
-- Не придумывай то, чего нет
-- Если категория пустая - верни пустой массив []
-- Все поля должны быть заполнены
-"""
-
-        return prompt
+        return f'ВОПРОС ({domain}): "{question_text}"\n\nОТВЕТ ПОЛЬЗОВАТЕЛЯ: "{user_answer}"'
 
     async def _call_openai_extraction(self, prompt: str) -> Dict[str, Any]:
-        """Вызов OpenAI для извлечения информации"""
+        """Вызов OpenAI для извлечения информации.
 
+        System prompt = STATIC_EXTRACTION_PROMPT (~1100 токенов) —
+        автоматически кешируется OpenAI prefix caching (>1024 tokens).
+        """
         try:
             response = await self.openai_client.chat.completions.create(
-                model="gpt-4o",  # Используем лучшую модель для точности
+                model="gpt-4o",
                 messages=[
                     {
                         "role": "system",
-                        "content": "Ты эксперт по извлечению структурированной информации. Возвращай ТОЛЬКО валидный JSON без дополнительного текста."
+                        "content": STATIC_EXTRACTION_PROMPT,
                     },
                     {
                         "role": "user",
-                        "content": prompt
-                    }
+                        "content": prompt,
+                    },
                 ],
-                temperature=0.3,  # Низкая температура для точности
+                temperature=0.3,
                 max_tokens=1500,
-                response_format={"type": "json_object"}  # Гарантированный JSON
+                response_format={"type": "json_object"},
             )
 
             content = response.choices[0].message.content
             extracted = json.loads(content)
 
-            logger.info(f"✅ OpenAI extraction successful")
+            # Мониторинг prefix caching
+            usage = response.usage
+            if usage and hasattr(usage, 'prompt_tokens_details') and usage.prompt_tokens_details:
+                cached = getattr(usage.prompt_tokens_details, 'cached_tokens', 0) or 0
+                if cached:
+                    logger.info(f"✅ OpenAI extraction: {cached} cached tokens")
+
+            logger.info("✅ OpenAI extraction successful")
             return extracted
 
         except Exception as e:
@@ -250,14 +281,15 @@ class PersonalityExtractor:
     def _rule_based_extraction(
         self,
         user_answer: str,
-        question_metadata: Dict[str, Any]
+        question_metadata: Dict[str, Any],
+        source: str = "onboarding"
     ) -> Dict[str, Any]:
         """Простое извлечение без AI (fallback)"""
 
         logger.warning("⚠️ Using rule-based extraction (OpenAI not available)")
 
-        # Простые правила
         answer_lower = user_answer.lower()
+        today = datetime.now().strftime("%Y-%m-%d")
 
         extracted = self._empty_extraction()
 
@@ -270,7 +302,9 @@ class PersonalityExtractor:
             extracted["barriers"].append({
                 "barrier": user_answer[:50],
                 "type": "emotional",
-                "impact": "detected from keywords"
+                "impact": "detected from keywords",
+                "source": source,
+                "created_at": today
             })
 
         # Детекция целей
@@ -279,25 +313,18 @@ class PersonalityExtractor:
             extracted["goals"].append({
                 "goal": user_answer[:50],
                 "type": "unspecified",
-                "priority": "medium"
+                "priority": "medium",
+                "source": source,
+                "created_at": today
             })
 
         return extracted
 
     def _empty_extraction(self) -> Dict[str, Any]:
         """Пустая структура извлечения"""
-        return {
-            "identity": [],
-            "interests": [],
-            "skills": [],
-            "goals": [],
-            "barriers": [],
-            "relationships": [],
-            "values": [],
-            "health": [],
-            "current_state": [],
-            "key_phrases": []
-        }
+        result = {layer: [] for layer in PERSONALITY_LAYERS}
+        result["key_phrases"] = []
+        return result
 
     def merge_extractions(
         self,
@@ -315,7 +342,7 @@ class PersonalityExtractor:
 
         merged = existing.copy() if existing else {}
 
-        for category in ["identity", "interests", "skills", "goals", "barriers", "relationships", "values", "health", "current_state"]:
+        for category in PERSONALITY_LAYERS:
             if category not in merged:
                 merged[category] = []
 
@@ -370,7 +397,8 @@ class PersonalityExtractor:
             "relationships": "person",
             "values": "value",
             "health": "aspect",
-            "current_state": "activity"
+            "current_state": "activity",
+            "experiences": "event"
         }
 
         key_field = key_fields.get(category)

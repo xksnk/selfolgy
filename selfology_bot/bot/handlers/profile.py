@@ -1,162 +1,107 @@
 """
-Handler for /profile command - показывает детальный профиль онбординга
+Handler for /profile command — показывает цифровую личность пользователя
 """
 
-from aiogram import Router, F
+import json
+import logging
+from aiogram import Router
 from aiogram.types import Message
 from aiogram.filters import Command
-import asyncio
-import subprocess
 
-from ...database.service import DatabaseService
-from ...database.onboarding_dao import OnboardingDAO
+from selfology_bot.analysis.personality_extractor import PERSONALITY_LAYERS
+
+logger = logging.getLogger(__name__)
 
 router = Router()
+
+# Русские названия слоёв для отображения
+LAYER_LABELS = {
+    "identity": "🪪 Идентичность",
+    "interests": "🎨 Интересы",
+    "goals": "🎯 Цели",
+    "barriers": "🧱 Барьеры",
+    "relationships": "👥 Отношения",
+    "values": "💎 Ценности",
+    "current_state": "📍 Текущее состояние",
+    "skills": "🛠 Навыки",
+    "experiences": "📖 Опыт",
+    "health": "❤️ Здоровье",
+}
 
 
 @router.message(Command("profile"))
 async def cmd_profile(message: Message):
-    """
-    Показать детальный профиль онбординга пользователя
-
-    Запускает onboarding_profiler.py и отправляет результат в Telegram
-    """
+    """Показать цифровую личность — прямой запрос к digital_personality"""
 
     user_id = message.from_user.id
 
-    # Отправляем сообщение что обрабатываем
-    processing_msg = await message.answer("🔬 Анализирую ваш профиль онбординга...")
-
     try:
-        # Запускаем профилировщик
-        result = subprocess.run(
-            ["python", "onboarding_profiler.py", str(user_id)],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            cwd="/home/ksnk/n8n-enterprise/projects/selfology"
+        import asyncpg
+        import os
+
+        conn = await asyncpg.connect(
+            host=os.getenv("DB_HOST", "localhost"),
+            port=int(os.getenv("DB_PORT", "5434")),
+            user="selfology_user",
+            password=os.getenv("DB_PASSWORD", ""),
+            database="selfology",
         )
 
-        if result.returncode == 0:
-            # Профилировщик успешно выполнился
-            output = result.stdout
+        row = await conn.fetchrow(
+            """SELECT identity, interests, goals, barriers, relationships,
+                      values, current_state, skills, experiences, health,
+                      total_answers_analyzed, completeness_score, last_updated
+               FROM selfology.digital_personality WHERE user_id = $1""",
+            user_id,
+        )
+        await conn.close()
 
-            # Удаляем ANSI escape codes для чистого текста
-            import re
-            clean_output = re.sub(r'\x1b\[[0-9;]*m', '', output)
+        if not row:
+            await message.answer("📊 Профиль пока пуст. Пройдите /onboarding чтобы начать.")
+            return
 
-            # Telegram message limit - 4096 chars
-            if len(clean_output) > 4000:
-                # Разбиваем на части
-                parts = []
-                current_part = ""
+        # Формируем текст профиля
+        completeness = row["completeness_score"] or 0
+        total = row["total_answers_analyzed"] or 0
+        bar = "█" * int(completeness * 10) + "░" * (10 - int(completeness * 10))
 
-                for line in clean_output.split('\n'):
-                    if len(current_part) + len(line) + 1 > 4000:
-                        parts.append(current_part)
-                        current_part = line + '\n'
-                    else:
-                        current_part += line + '\n'
+        lines = [
+            f"<b>📊 Ваша цифровая личность</b>",
+            f"",
+            f"Полнота: [{bar}] {completeness:.0%}",
+            f"Проанализировано ответов: {total}",
+            f"",
+        ]
 
-                if current_part:
-                    parts.append(current_part)
+        for layer in PERSONALITY_LAYERS:
+            data = row[layer]
+            if isinstance(data, str):
+                data = json.loads(data)
 
-                # Отправляем первую часть (редактируем processing_msg)
-                await processing_msg.edit_text(
-                    f"```\n{parts[0]}\n```",
-                    parse_mode="Markdown"
-                )
+            count = len(data) if data else 0
+            label = LAYER_LABELS.get(layer, layer)
 
-                # Отправляем остальные части
-                for part in parts[1:]:
-                    await message.answer(
-                        f"```\n{part}\n```",
-                        parse_mode="Markdown"
-                    )
+            if count == 0:
+                lines.append(f"{label}: <i>пусто</i>")
             else:
-                # Отправляем в одном сообщении
-                await processing_msg.edit_text(
-                    f"```\n{clean_output}\n```",
-                    parse_mode="Markdown"
-                )
-        else:
-            # Ошибка выполнения
-            error_text = result.stderr or "Unknown error"
-            await processing_msg.edit_text(
-                f"❌ Ошибка при генерации профиля:\n```\n{error_text[:500]}\n```",
-                parse_mode="Markdown"
-            )
+                lines.append(f"{label}: <b>{count}</b> записей")
+                # Показать первые 3 элемента
+                for item in data[:3]:
+                    if isinstance(item, dict):
+                        # Берём первое текстовое значение из dict
+                        text = next(
+                            (str(v) for k, v in item.items()
+                             if k not in ("source", "created_at", "confidence") and v),
+                            ""
+                        )
+                        if text:
+                            lines.append(f"  • {text[:60]}")
 
-    except subprocess.TimeoutExpired:
-        await processing_msg.edit_text(
-            "⏱ Таймаут: профилировщик работал слишком долго"
-        )
+        if row["last_updated"]:
+            lines.append(f"\n<i>Обновлено: {row['last_updated'].strftime('%d.%m.%Y %H:%M')}</i>")
 
-    except Exception as e:
-        await processing_msg.edit_text(
-            f"❌ Ошибка: {str(e)[:200]}"
-        )
-
-
-@router.message(Command("debug"))
-async def cmd_debug(message: Message):
-    """
-    Быстрая диагностика - только ключевые метрики
-    """
-
-    user_id = message.from_user.id
-
-    try:
-        # Инициализируем DAO
-        db_service = DatabaseService()
-        await db_service.init()
-        onboarding_dao = OnboardingDAO(db_service)
-
-        # Получаем активную сессию
-        from sqlalchemy import text
-        async with db_service.get_connection() as conn:
-            result = await conn.fetchrow("""
-                SELECT
-                    id, status,
-                    questions_asked, questions_answered,
-                    started_at
-                FROM selfology.onboarding_sessions
-                WHERE user_id = $1 AND status = 'active'
-                ORDER BY started_at DESC
-                LIMIT 1
-            """, user_id)
-
-            if not result:
-                await message.answer("ℹ️ Нет активной сессии онбординга")
-                return
-
-            # Подсчитываем ответы
-            answers_result = await conn.fetchrow("""
-                SELECT COUNT(*) as total,
-                       SUM(CASE WHEN analysis_status = 'analyzed' THEN 1 ELSE 0 END) as analyzed
-                FROM selfology.user_answers_new
-                WHERE session_id = $1
-            """, result['id'])
-
-            # Формируем отчет
-            debug_text = f"""
-🔍 <b>Быстрая диагностика</b>
-
-📋 <b>Сессия #{result['id']}</b>
-   • Статус: {result['status']}
-   • Вопросов задано: {result['questions_asked']}
-   • Ответов дано: {result['questions_answered']}
-   • Старт: {result['started_at'].strftime('%d.%m.%Y %H:%M')}
-
-💬 <b>Ответы:</b>
-   • Всего: {answers_result['total'] or 0}
-   • Проанализировано: {answers_result['analyzed'] or 0}
-   • Ожидают: {(answers_result['total'] or 0) - (answers_result['analyzed'] or 0)}
-
-💡 Используйте /profile для детального отчета
-"""
-
-            await message.answer(debug_text, parse_mode="HTML")
+        await message.answer("\n".join(lines), parse_mode="HTML")
 
     except Exception as e:
-        await message.answer(f"❌ Ошибка: {str(e)[:200]}")
+        logger.error(f"❌ Profile error for user {user_id}: {e}")
+        await message.answer("Не удалось загрузить профиль. Попробуйте позже.")

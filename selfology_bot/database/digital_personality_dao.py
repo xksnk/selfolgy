@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 
 from selfology_bot.database import DatabaseService
+from selfology_bot.analysis.personality_extractor import PERSONALITY_LAYERS
 
 logger = logging.getLogger(__name__)
 
@@ -293,8 +294,13 @@ class DigitalPersonalityDAO:
                 is_duplicate = False
                 for existing_item in result:
                     if self._items_similar(new_item, existing_item):
-                        # Дубликат найден - обновляем существующий
+                        # Совпадение: обновляем существующий (свежие данные приоритетнее)
                         existing_item.update({k: v for k, v in new_item.items() if v})
+                        # Обновляем timestamps и source
+                        if "created_at" in new_item:
+                            existing_item["created_at"] = new_item["created_at"]
+                        if "source" in new_item:
+                            existing_item["source"] = new_item["source"]
                         is_duplicate = True
                         break
 
@@ -324,35 +330,16 @@ class DigitalPersonalityDAO:
 
     def _calculate_completeness(self, layers: Dict[str, Any]) -> float:
         """
-        Вычислить полноту профиля
-
-        Returns:
-            Score от 0.0 до 1.0
+        Полнота профиля: доля заполненных слоёв из 10 (PERSONALITY_LAYERS).
+        Знаменатель ВСЕГДА 10 — пустые слои не пропускаются.
         """
-
-        total_fields = 0
-        filled_fields = 0
-
-        for layer_name, layer_data in layers.items():
-            if not layer_data:
-                continue
-
-            total_fields += 1
-
-            # Считаем заполненность слоя
-            if isinstance(layer_data, dict):
-                # Для JSONB объектов - считаем количество ключей
-                if len(layer_data) > 0:
-                    filled_fields += min(len(layer_data) / 5, 1.0)  # Нормализуем
-            elif isinstance(layer_data, list):
-                # Для списков - наличие элементов
-                if len(layer_data) > 0:
-                    filled_fields += 1
-
-        if total_fields == 0:
-            return 0.0
-
-        return filled_fields / total_fields
+        filled = sum(
+            1 for name in PERSONALITY_LAYERS
+            if layers.get(name)
+            and isinstance(layers[name], (list, dict))
+            and len(layers[name]) > 0
+        )
+        return filled / len(PERSONALITY_LAYERS)
 
     async def get_personality_summary(self, user_id: int) -> Optional[str]:
         """

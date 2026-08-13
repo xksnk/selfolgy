@@ -189,7 +189,7 @@ def generate_questions(program, client):
 
     try:
         response = client.messages.create(
-            model="claude-3-5-haiku-20241022",  # Используем актуальную модель
+            model="claude-haiku-4-5",  # Используем актуальную модель
             max_tokens=4000,
             temperature=0.8,
             messages=[

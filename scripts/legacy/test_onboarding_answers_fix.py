@@ -7,8 +7,8 @@ import asyncpg
 import sys
 import os
 
-sys.path.insert(0, '/home/ksnk/n8n-enterprise/projects/selfology')
-os.chdir('/home/ksnk/n8n-enterprise/projects/selfology')
+sys.path.insert(0, '/home/ksnk/platforms/selfology-bot')
+os.chdir('/home/ksnk/platforms/selfology-bot')
 
 
 async def test_fix():
@@ -23,7 +23,7 @@ async def test_fix():
         host='localhost',
         port=5432,
         user='n8n',
-        password='sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+        password=os.getenv("DB_PASSWORD", ""),
         database='n8n',
         min_size=1,
         max_size=5

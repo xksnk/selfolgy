@@ -31,14 +31,28 @@
   },
 
   "hooks": {
-    "beforeEdit": {
-      "enabled": true,
-      "command": "echo '⚠️ Editing {file}. System: {system}. Tests will run after.'"
-    },
-    "afterEdit": {
-      "enabled": true,
-      "command": "echo '✅ Edit complete. Run: pytest tests/unit/systems/{system}/ -v'"
-    }
+    "PreToolUse": [
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '⚠️ Editing file. Tests should run after changes.'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '✅ Edit complete. Consider running relevant tests.'"
+          }
+        ]
+      }
+    ]
   },
 
   "contextFiles": [

@@ -1,0 +1,6 @@
+\xpginauxfiletrue 
+\selectlanguage *{english}
+\contentsline {chapter}{Part I: First Steps}{5}{}%
+\contentsline {chapter}{Part II: Exploration}{38}{}%
+\contentsline {chapter}{Part III: Deep Work}{160}{}%
+\xpginauxfilefalse 

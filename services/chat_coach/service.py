@@ -35,6 +35,7 @@ from services.message_analyzer import MessageAnalyzer
 from .memory import MemoryManager, UserContext
 from .context_builder import ContextBuilder
 from .response_handler import ResponseHandler
+from .dossier_adapter import DossierAIAdapter
 
 # Досье: AI-синтез личности (переиспользуем готовый сервис)
 from selfology_bot.services.chat.user_dossier_service import UserDossierService
@@ -101,9 +102,10 @@ class ChatCoachService(LoggerMixin):
         self.conversation_states = {}  # В production использовать Redis
         self._analysis_pipeline = None  # Lazy init для полного анализа чат-сообщений
 
-        # Досье: structured personality summary (simple mode без AI, кешируется в Redis)
+        # Досье: structured personality summary (AI-генерация через Claude Sonnet)
         self.dossier_service = UserDossierService(
-            db_pool=db_pool, redis_client=redis_client, ai_client=None
+            db_pool=db_pool, redis_client=redis_client,
+            ai_client=DossierAIAdapter(ai_client_manager),
         )
 
         # Композиция sub-модулей
@@ -184,7 +186,10 @@ class ChatCoachService(LoggerMixin):
                 "depth_level": "SHADOW" if len(message) > 200 else "CONSCIOUS",
                 "breakthrough_magnitude": 0.0,
                 "needs_action_plan": message_analysis.get("intent") == "advice_request",
-                "emotional_support_needed": message_analysis.get("intent") == "emotional_sharing",
+                "emotional_support_needed": (
+                    message_analysis.get("intent") == "emotional_sharing"
+                    or message_analysis.get("emotional_intensity") == "high"
+                ),
             }
             recommended_model = self.enhanced_router.route(message_context)
 
@@ -218,6 +223,7 @@ class ChatCoachService(LoggerMixin):
 
             # Полный анализ значимых сообщений через AnalysisPipeline (>50 символов)
             # Big Five delta сохраняется автоматически через trait_extractor в pipeline
+            personality_updates = None
             if len(message) > 50 and self.db_pool:
                 asyncio.create_task(self._run_full_analysis_on_chat(int(user_id), message))
 

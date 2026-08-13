@@ -2,7 +2,7 @@
 ChatMVP - Минимальный AI-коуч чат по архитектуре из исследований.
 
 Принципы:
-1. Структура сессии: Foundation → Exploration → Integration
+1. Структура сессии: Foundation -> Exploration -> Integration
 2. Без смешивания программ
 3. Адаптивные переходы при сопротивлении
 4. Персонализация на основе профиля личности
@@ -19,6 +19,8 @@ from datetime import datetime
 from .session_manager import SessionManager, SessionState, BlockType, DepthLevel
 from .user_dossier_service import UserDossierService, UserDossier
 from .dossier_validator import DossierValidator
+from .prompt_builder import PromptBuilderMixin
+from .response_processor import ResponseProcessorMixin
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +128,7 @@ class ChatResponse:
     resistance_options: Optional[Dict] = None
 
 
-class ChatMVP:
+class ChatMVP(PromptBuilderMixin, ResponseProcessorMixin):
     """
     MVP чат-коуч по архитектуре из исследований.
 
@@ -167,7 +169,7 @@ class ChatMVP:
         # Кэш знаний о пользователях (legacy, для fallback)
         self._knowledge_cache: Dict[int, UserKnowledge] = {}
 
-        logger.info("🤖 ChatMVP initialized with UserDossierService + DossierValidator")
+        logger.info("ChatMVP initialized with UserDossierService + DossierValidator")
 
     async def load_user_knowledge(self, user_id: int) -> UserKnowledge:
         """
@@ -191,7 +193,7 @@ class ChatMVP:
         knowledge = UserKnowledge(user_id=user_id)
 
         if not self.db_pool:
-            logger.warning(f"⚠️ No db_pool - cannot load knowledge for user {user_id}")
+            logger.warning(f"No db_pool - cannot load knowledge for user {user_id}")
             return knowledge
 
         try:
@@ -207,10 +209,10 @@ class ChatMVP:
 
                 if row:
                     # Парсим JSONB поля
-                    for field in ['identity', 'interests', 'goals', 'barriers',
+                    for field_name in ['identity', 'interests', 'goals', 'barriers',
                                   'relationships', 'values', 'current_state',
                                   'skills', 'experiences', 'health']:
-                        data = row[field]
+                        data = row[field_name]
                         if data:
                             # Может быть строка JSON или уже объект
                             if isinstance(data, str):
@@ -218,12 +220,13 @@ class ChatMVP:
                                     data = json.loads(data)
                                 except json.JSONDecodeError:
                                     data = []
-                            setattr(knowledge, field, data if isinstance(data, list) else [])
+                            setattr(knowledge, field_name, data if isinstance(data, list) else [])
 
                     knowledge.total_answers = row['total_answers_analyzed'] or 0
                     knowledge.completeness_score = float(row['completeness_score'] or 0)
 
-                    logger.info(f"✅ Loaded digital personality for user {user_id}: {knowledge.total_answers} answers")
+                    logger.info(f"Loaded digital personality for user {user_id}: "
+                               f"{knowledge.total_answers} answers")
 
                 # 2. Загружаем последние ответы для контекста
                 answers = await conn.fetch("""
@@ -247,10 +250,10 @@ class ChatMVP:
                             'answered_at': ans['answered_at'].isoformat() if ans['answered_at'] else None
                         })
 
-                    logger.info(f"✅ Loaded {len(answers)} recent answers for user {user_id}")
+                    logger.info(f"Loaded {len(answers)} recent answers for user {user_id}")
 
         except Exception as e:
-            logger.error(f"❌ Failed to load knowledge for user {user_id}: {e}")
+            logger.error(f"Failed to load knowledge for user {user_id}: {e}")
 
         # Кэшируем
         self._knowledge_cache[user_id] = knowledge
@@ -370,21 +373,21 @@ class ChatMVP:
         if not session.program_id:
             return await self.start_chat(user_id)
 
-        # ⭐ ГЛАВНОЕ: Загружаем ДОСЬЕ - AI-резюме личности (~500 токенов)
+        # Загружаем ДОСЬЕ - AI-резюме личности (~500 токенов)
         dossier = None
         knowledge = None
 
         if use_dossier:
             dossier = await self.get_user_dossier(user_id)
-            logger.info(f"📋 Loaded dossier for user {user_id}: "
+            logger.info(f"Loaded dossier for user {user_id}: "
                         f"goals={len(dossier.top_goals)}, barriers={len(dossier.top_barriers)}, "
                         f"patterns={len(dossier.patterns)}")
         else:
             # Fallback: загружаем сырые данные
             knowledge = await self.load_user_knowledge(user_id)
-            logger.info(f"🧠 Loaded raw knowledge for user {user_id}: {knowledge.total_answers} answers")
+            logger.info(f"Loaded raw knowledge for user {user_id}: {knowledge.total_answers} answers")
 
-        # 🔍 Проверяем на коррекцию досье и необходимость check-in
+        # Проверяем на коррекцию досье и необходимость check-in
         validation_result = await self.dossier_validator.process_message(
             user_id, message, dossier
         )
@@ -393,7 +396,7 @@ class ChatMVP:
         if validation_result['correction_detected']:
             # Пользователь исправил коуча
             response_prefix = validation_result['response_prefix']
-            logger.info(f"🔍 Correction detected for user {user_id}: "
+            logger.info(f"Correction detected for user {user_id}: "
                        f"{validation_result['correction'].correction_type.value}")
             # Досье уже инвалидировано в process_message
 
@@ -439,53 +442,6 @@ class ChatMVP:
 
         return next_step
 
-    def _detect_resistance(self, message: str) -> bool:
-        """
-        Детектировать сопротивление в сообщении.
-
-        Признаки сопротивления:
-        - "не хочу об этом"
-        - "давай о другом"
-        - "сложно отвечать"
-        - слишком короткие ответы на глубокие вопросы
-        """
-        resistance_markers = [
-            'не хочу', 'не готов', 'сложно', 'тяжело',
-            'давай о другом', 'пропустить', 'пропустим',
-            'не знаю', 'не могу ответить', 'трудно сказать'
-        ]
-
-        message_lower = message.lower()
-        return any(marker in message_lower for marker in resistance_markers)
-
-    async def _handle_resistance(self, user_id: int, message: str) -> ChatResponse:
-        """
-        Обработать сопротивление пользователя.
-
-        По архитектуре из исследований:
-        - Предложить перейти в другой Exploration блок
-        - Или сделать паузу
-        """
-        resistance_info = self.session_manager.handle_resistance(user_id)
-
-        # Формируем сообщение
-        response_text = "Понимаю, что это непростая тема. "
-
-        if resistance_info['alternatives']:
-            response_text += "Хочешь перейти к другой теме?\n\n"
-            for alt in resistance_info['alternatives']:
-                response_text += f"• {alt['block_name']}\n"
-            response_text += "\nИли можем сделать паузу и вернуться позже."
-        else:
-            response_text += "Можем сделать паузу и вернуться к этому позже."
-
-        return ChatResponse(
-            success=True,
-            message=response_text,
-            resistance_options=resistance_info,
-            session_summary=self.session_manager.get_session_summary(user_id)
-        )
-
     async def switch_block(self, user_id: int, block_id: str) -> ChatResponse:
         """
         Переключиться на другой блок (адаптивный переход).
@@ -498,197 +454,6 @@ class ChatMVP:
         return ChatResponse(
             success=False,
             message="Не удалось переключиться на этот блок. Возможно, сначала нужно пройти основной блок."
-        )
-
-    async def _generate_ai_response(
-        self,
-        user_id: int,
-        user_message: str,
-        session: SessionState,
-        knowledge: Optional[UserKnowledge] = None,
-        dossier: Optional[UserDossier] = None
-    ) -> Optional[str]:
-        """
-        Генерировать AI ответ С ДОСЬЕ или ЗНАНИЯМИ о пользователе.
-
-        Приоритет:
-        1. dossier - AI-резюме (~500 токенов, рекомендуется)
-        2. knowledge - сырые данные (fallback)
-        """
-        # Если нет AI клиента - используем шаблонный ответ
-        if not self.ai_client:
-            return self._generate_template_response(user_message, knowledge, dossier, session)
-
-        # Формируем промпт с ДОСЬЕ или знаниями
-        prompt = self._build_ai_prompt(user_message, knowledge, dossier, session)
-
-        try:
-            response = await self.ai_client.generate(prompt)
-            return response
-        except Exception as e:
-            logger.error(f"AI generation failed: {e}")
-            return self._generate_template_response(user_message, knowledge, dossier, session)
-
-    def _generate_template_response(
-        self,
-        user_message: str,
-        knowledge: Optional[UserKnowledge],
-        dossier: Optional[UserDossier],
-        session: SessionState
-    ) -> str:
-        """
-        Генерировать шаблонный ответ с учётом досье или знаний.
-
-        Приоритет: dossier → knowledge → общий ответ
-        """
-        message_lower = user_message.lower()
-        response_parts = []
-
-        # Приоритет 1: Используем досье
-        if dossier and (dossier.top_goals or dossier.top_barriers):
-            # Если пользователь говорит о целях
-            if any(word in message_lower for word in ['цель', 'хочу', 'мечта', 'план']):
-                if dossier.top_goals:
-                    goal = dossier.top_goals[0][:50]
-                    response_parts.append(f"Это связано с твоей целью \"{goal}\"?")
-
-            # Если говорит о проблемах - связываем с барьерами
-            elif any(word in message_lower for word in ['сложно', 'трудно', 'проблема', 'не могу']):
-                if dossier.top_barriers:
-                    barrier = dossier.top_barriers[0][:50]
-                    response_parts.append(f"Похоже это связано с тем, что \"{barrier}\".")
-
-            # Если есть паттерны - упоминаем
-            elif dossier.patterns:
-                pattern = dossier.patterns[0][:50]
-                response_parts.append(f"Замечаю связь с паттерном: \"{pattern}\".")
-
-        # Приоритет 2: Используем raw knowledge
-        elif knowledge:
-            if any(word in message_lower for word in ['цель', 'хочу', 'мечта', 'план']):
-                if knowledge.goals:
-                    goal = knowledge.goals[0].get('goal', '')
-                    if goal:
-                        response_parts.append(f"Это связано с твоей целью \"{goal[:50]}\"?")
-
-            elif any(word in message_lower for word in ['сложно', 'трудно', 'проблема', 'не могу']):
-                if knowledge.barriers:
-                    barrier = knowledge.barriers[0].get('barrier', '')
-                    if barrier:
-                        response_parts.append(f"Похоже это связано с тем, что \"{barrier[:50]}\".")
-
-            elif any(word in message_lower for word in ['работа', 'блог', 'проект', 'делаю']):
-                if knowledge.current_state:
-                    activity = knowledge.current_state[0].get('activity', '')
-                    if activity:
-                        response_parts.append(f"Как это связано с тем, что ты {activity}?")
-
-        # Если ничего не нашли - общий ответ
-        if not response_parts:
-            if len(user_message) > 200:
-                return "Интересное наблюдение. Что ещё приходит в голову?"
-            elif len(user_message) < 30:
-                return "Можешь рассказать подробнее?"
-            else:
-                return "Понимаю. Продолжим?"
-
-        return " ".join(response_parts)
-
-    def _build_ai_prompt(
-        self,
-        user_message: str,
-        knowledge: Optional[UserKnowledge],
-        dossier: Optional[UserDossier],
-        session: SessionState
-    ) -> str:
-        """
-        Построить промпт для AI коуча с ДОСЬЕ или знаниями.
-
-        Приоритет: dossier (~500 токенов) → knowledge (fallback)
-        """
-        # Получаем контекст - приоритет досье
-        if dossier:
-            user_context = dossier.to_prompt_context()
-            style_hints = dossier.style_hints
-        elif knowledge:
-            user_context = knowledge.to_prompt_context()
-            style_hints = {}
-        else:
-            user_context = "Данных о пользователе пока нет."
-            style_hints = {}
-
-        # Формируем style instructions
-        style_instructions = ""
-        if style_hints:
-            style_parts = [f"- {k}: {v}" for k, v in style_hints.items()]
-            style_instructions = "\n".join(style_parts)
-
-        prompt = f"""Ты AI-коуч в психологическом приложении Selfology.
-
-=== ДОСЬЕ ПОЛЬЗОВАТЕЛЯ (AI-резюме) ===
-{user_context}
-
-=== КАК ОБЩАТЬСЯ (на основе Big Five) ===
-{style_instructions if style_instructions else "Стандартный стиль общения"}
-
-=== КОНТЕКСТ СЕССИИ ===
-Программа: {session.program_name or 'не выбрана'}
-Этап: {session.journey_stage.value}
-Глубина: {session.current_depth.value}
-
-=== СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ ===
-"{user_message}"
-
-=== ПРАВИЛА КОУЧА ===
-1. Ты ЗНАЕШЬ этого человека - упоминай конкретные факты из досье
-2. СВЯЗЫВАЙ ответ с целями, барьерами, паттернами пользователя
-3. Если есть ПРОТИВОРЕЧИЯ в досье - можешь мягко указать на них
-4. Если пользователь говорит о проблеме - свяжи с его барьерами
-5. Если о целях - свяжи с его целями
-6. Адаптируй стиль под указанные выше рекомендации
-
-=== ФОРМАТ ОТВЕТА ===
-- Начни с отражения/эмпатии
-- Упомяни что-то КОНКРЕТНОЕ из досье (цель, барьер, паттерн)
-- Задай один углубляющий вопрос
-- 2-4 предложения, без эмодзи
-
-Ответ:"""
-
-        return prompt
-
-    def _generate_program_welcome(self, session: SessionState) -> str:
-        """Приветственное сообщение при старте программы"""
-        return f"""Отлично, начинаем программу "{session.program_name}"!
-
-Эта программа поможет тебе глубже понять себя через серию вопросов.
-
-Правила:
-- Отвечай честно и развёрнуто
-- Если какой-то вопрос сложен - скажи, и мы перейдём к другой теме
-- Нет правильных или неправильных ответов
-
-Готов начать?"""
-
-    async def _finish_program(self, user_id: int) -> ChatResponse:
-        """Завершение программы"""
-        summary = self.session_manager.get_session_summary(user_id)
-
-        message = f"""Поздравляю! Ты прошёл программу "{summary['program_name']}"!
-
-Статистика:
-- Отвечено вопросов: {summary['answered_questions']}/{summary['total_questions']}
-- Пройдено блоков: {summary['completed_blocks']}/{summary['total_blocks']}
-- Сообщений в сессии: {summary['messages_count']}
-
-Хочешь начать новую программу или сделать перерыв?"""
-
-        return ChatResponse(
-            success=True,
-            message=message,
-            session_summary=summary,
-            needs_program_selection=True,
-            available_programs=self.cluster_router.get_all_programs()
         )
 
     def reset_chat(self, user_id: int) -> ChatResponse:

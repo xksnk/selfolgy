@@ -27,6 +27,7 @@ Output:
     - Bottleneck identification
 """
 
+import os
 import pytest
 import asyncio
 import asyncpg
@@ -206,7 +207,7 @@ async def db_pool():
         host='n8n-postgres',
         port=5432,
         user='n8n',
-        password='sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+        password=os.getenv("DB_PASSWORD", ""),
         database='n8n',
         min_size=5,
         max_size=20

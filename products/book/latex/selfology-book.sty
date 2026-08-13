@@ -45,6 +45,7 @@
 % ============================================
 % PACKAGES
 % ============================================
+\RequirePackage{ifthen}
 \RequirePackage{xcolor}
 \RequirePackage{titlesec}
 \RequirePackage{fancyhdr}
@@ -210,8 +211,8 @@
 % Номер страницы вверху слева
 \fancyhead[L]{\small\sffamily\color{secondary}\thepage}
 
-% ksnk в левом нижнем углу
-\fancyfoot[L]{\small\sffamily\color{linegray}ksnk}
+% Бренд в левом нижнем углу
+\fancyfoot[L]{\small\sffamily\color{linegray}Selfology}
 
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
@@ -219,7 +220,7 @@
 \fancypagestyle{plain}{
   \fancyhf{}
   \fancyhead[L]{\small\sffamily\color{secondary}\thepage}
-  \fancyfoot[L]{\small\sffamily\color{linegray}ksnk}
+  \fancyfoot[L]{\small\sffamily\color{linegray}Selfology}
 }
 
 % ============================================
@@ -245,6 +246,63 @@
   \needspace{3\baselineskip}%
   \par\noindent\textbf{#1}%
   \par\vspace{2.5em}%
+}
+
+% ============================================
+% COPYRIGHT PAGE
+% ============================================
+
+% Команда для страницы с правами
+% Использование: \copyrightpage{ru/en/es}
+\newcommand{\copyrightpage}[1]{%
+  \clearpage%
+  \thispagestyle{empty}%
+  \vspace*{0.3\textheight}%
+  \begin{center}%
+    \ifthenelse{\equal{#1}{ru}}{%
+      % Русская версия
+      {\small\sffamily\color{secondary}%
+        © 2020--2025 ksnk / Selfology.me\\[0.5em]
+        Все права защищены\\[2em]
+        Эта книга защищена авторским правом.\\
+        Запрещается копирование, распространение\\
+        и передача третьим лицам без разрешения автора.\\[2em]
+        Приобретая эту книгу, вы соглашаетесь\\
+        с условиями использования: \textbf{selfology.me/terms}\\[3em]
+        {\color{linegray}Персональная копия}\\[0.3em]
+        {\color{linegray}\rule{6cm}{0.4pt}}%
+      }%
+    }{}%
+    \ifthenelse{\equal{#1}{en}}{%
+      % English version
+      {\small\sffamily\color{secondary}%
+        © 2020--2025 ksnk / Selfology.me\\[0.5em]
+        All Rights Reserved\\[2em]
+        This book is protected by copyright.\\
+        Copying, distribution, and sharing\\
+        without author's permission is prohibited.\\[2em]
+        By purchasing this book, you agree\\
+        to the terms of use: \textbf{selfology.me/terms}\\[3em]
+        {\color{linegray}Personal copy}\\[0.3em]
+        {\color{linegray}\rule{6cm}{0.4pt}}%
+      }%
+    }{}%
+    \ifthenelse{\equal{#1}{es}}{%
+      % Versión española
+      {\small\sffamily\color{secondary}%
+        © 2020--2025 ksnk / Selfology.me\\[0.5em]
+        Todos los derechos reservados\\[2em]
+        Este libro está protegido por derechos de autor.\\
+        Está prohibida la copia, distribución\\
+        y transferencia sin permiso del autor.\\[2em]
+        Al comprar este libro, aceptas\\
+        los términos de uso: \textbf{selfology.me/terms}\\[3em]
+        {\color{linegray}Copia personal}\\[0.3em]
+        {\color{linegray}\rule{6cm}{0.4pt}}%
+      }%
+    }{}%
+  \end{center}%
+  \clearpage%
 }
 
 \endinput

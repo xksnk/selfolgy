@@ -310,7 +310,7 @@ jobs:
       - name: Deploy to Development server
         run: |
           ssh ${{ secrets.DEV_USER }}@${{ secrets.DEV_HOST }} << 'EOF'
-            cd /home/ksnk/n8n-enterprise/projects/selfology
+            cd /home/ksnk/platforms/selfology-bot
             git pull origin develop
             docker-compose -f docker-compose.microservices.yml pull
             docker-compose -f docker-compose.microservices.yml up -d --remove-orphans

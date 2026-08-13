@@ -43,17 +43,18 @@ sys.path.insert(0, str(Path(__file__).parent))
 from selfology_bot.messages import get_message, get_keyboard, get_message_service
 from selfology_bot.messages.human_names import HumanNames
 from selfology_bot.database import DatabaseService, UserDAO, OnboardingDAO
-# from selfology_bot.services.simple_onboarding import SimpleOnboardingService  # DISABLED
-# from selfology_bot.services.onboarding import OnboardingOrchestrator  # DISABLED - old system
-from selfology_bot.services.onboarding.orchestrator_v2 import OnboardingOrchestratorV2  # 🆕 v2 cluster system
+from selfology_bot.services.onboarding.orchestrator_v2 import OnboardingOrchestratorV2
 from services.chat_coach import ChatCoachService  # 🔥 PHASE 2-3 ACTIVE!
 # Components: Enhanced Router, Adaptive Style, Deep Questions, Micro Interventions, Confidence Calculator, Vector Storytelling
 # All 6 Phase 2-3 components integrated and tested
 from selfology_bot.monitoring import initialize_onboarding_monitoring  # 🆕 Monitoring System
-from selfology_bot.bot.states import OnboardingStates, ChatStates  # 🔧 Extracted to module
+from selfology_bot.bot.states import OnboardingStates, ChatStates, InboxStates  # 🔧 Extracted to module
 from selfology_bot.bot.handlers.onboarding import OnboardingHandlersMixin  # 🔧 Extracted handlers
 from selfology_bot.bot.handlers.program import ProgramHandlersMixin  # 🔧 Extracted handlers
 from selfology_bot.bot.handlers.menu_chat import MenuChatHandlersMixin  # 🔧 Extracted handlers
+from selfology_bot.bot.handlers.gdpr import GDPRHandlersMixin  # 🔒 GDPR Art. 17 + Art. 20
+from selfology_bot.bot.handlers.inbox import InboxHandlersMixin  # 📬 Inbox capture
+from selfology_bot.database.gdpr_dao import GDPRDao
 
 # Настройка логирования
 logging.basicConfig(
@@ -64,15 +65,19 @@ logger = logging.getLogger(__name__)
 
 # FSM States moved to: selfology_bot/bot/states.py
 
-# Конфигурация (из .env.development)
-BOT_TOKEN = "8197893707:AAEbGC7r_4GGWXvgah-q-mLw5pp7YIxhK9g"
+# Конфигурация из .env (ОБЯЗАТЕЛЬНО)
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+if not BOT_TOKEN:
+    raise RuntimeError("❌ BOT_TOKEN не задан! Проверьте .env файл")
 
 # Database config - selfology-postgres контейнер
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = int(os.getenv("DB_PORT", "5434"))
 DB_USER = os.getenv("DB_USER", "selfology_user")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "selfology_secure_2024")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "selfology")
+if not DB_PASSWORD:
+    raise RuntimeError("❌ DB_PASSWORD не задан! Проверьте .env файл")
 DB_SCHEMA = "selfology"
 
 # Redis FSM Storage config
@@ -81,14 +86,19 @@ REDIS_FSM_PORT = int(os.getenv("REDIS_FSM_PORT", "6379"))
 REDIS_FSM_DB = int(os.getenv("REDIS_FSM_DB", "1"))
 
 # DEBUG конфигурация для отладки workflow
-DEBUG_MESSAGES = True  # Показывать MESSAGE_ID в сообщениях для отладки
-ADMIN_USER_ID = "98005572"  # ID администратора для admin команд
+DEBUG_MESSAGES = os.getenv("DEBUG_MESSAGES", "false").lower() == "true"  # Через .env
+# Загружаем список админов из .env (ADMIN_USER_ID + MONITORING_ADMIN_IDS)
+ADMIN_USER_ID = os.getenv("ADMIN_USER_ID", "")
+ADMIN_IDS = set(filter(None, [
+    ADMIN_USER_ID,
+    *os.getenv("MONITORING_ADMIN_IDS", "").split(",")
+]))
 
 # Bot instance lock key for preventing duplicate instances
 BOT_INSTANCE_LOCK_KEY = "selfology:bot:instance_lock"
 BOT_INSTANCE_LOCK_TTL = 30  # seconds - will refresh periodically
 
-class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuChatHandlersMixin):
+class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuChatHandlersMixin, GDPRHandlersMixin, InboxHandlersMixin):
     """Простой контроллер Selfology бота
 
     Наследует от:
@@ -107,7 +117,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
         self.bot = Bot(token=BOT_TOKEN)
 
         # 🔴 КРИТИЧНО: RedisStorage вместо MemoryStorage для персистентности FSM состояний
-        # Используем отдельную DB (1) для FSM, чтобы не конфликтовать с кешем (DB 0)
+        # FSM и Streams на DB 0 (общая DB для Selfology, ключи не пересекаются)
         redis_storage = RedisStorage.from_url(
             f"redis://{REDIS_FSM_HOST}:{REDIS_FSM_PORT}/{REDIS_FSM_DB}"
         )
@@ -123,6 +133,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
         self.db_service = None
         self.user_dao = None
         self.onboarding_dao = None
+        self.gdpr_dao = None
 
         # Инициализация системы онбординга - ТОЛЬКО новая система
         # self.onboarding_service = None  # DISABLED - старый SimpleOnboardingService
@@ -254,6 +265,11 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
         self.dp.message.register(self.cmd_onboarding, Command("onboarding"))
         self.dp.message.register(self.cmd_onboarding_profile, Command("onboarding_profile"))  # 🆕 Детальный профиль онбординга
         self.dp.message.register(self.cmd_chat, Command("chat"))  # 🆕 AI Coach Chat
+        self.dp.message.register(self.cmd_inbox, Command("inbox"))  # 📬 Inbox capture
+
+        # 🔒 GDPR команды (Art. 17 + Art. 20)
+        self.dp.message.register(self.cmd_delete_me, Command("delete_me"))
+        self.dp.message.register(self.cmd_export_me, Command("export_me"))
 
         # Admin команды для отладки
         self.dp.message.register(self.cmd_debug_on, Command("debug_on"))
@@ -264,12 +280,20 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
         # Callback обработчики
         self.dp.callback_query.register(self.callback_main_menu, F.data == "main_menu")
         self.dp.callback_query.register(self.callback_help, F.data == "help")
-        self.dp.callback_query.register(self.callback_profile, F.data == "profile")
 
         # GDPR handlers
         self.dp.callback_query.register(self.callback_gdpr_details, F.data == "gdpr_details")
         self.dp.callback_query.register(self.callback_gdpr_accept, F.data == "gdpr_accept")
         self.dp.callback_query.register(self.callback_gdpr_decline, F.data == "gdpr_decline")
+
+        # GDPR deletion confirm/cancel
+        self.dp.callback_query.register(self.callback_delete_confirm, F.data == "delete_confirm_yes")
+        self.dp.callback_query.register(self.callback_delete_cancel, F.data == "delete_confirm_cancel")
+
+        # Assessment кнопки (после GDPR accept)
+        self.dp.callback_query.register(self.callback_assessment_start, F.data == "assessment_start")
+        self.dp.callback_query.register(self.callback_assessment_info, F.data == "assessment_info")
+        self.dp.callback_query.register(self.callback_assessment_later, F.data == "assessment_later")
 
         # 🆕 Onboarding handlers (для новой системы)
         self.dp.message.register(
@@ -282,6 +306,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
         self.dp.callback_query.register(self.callback_end_session, F.data == "end_session")
         self.dp.callback_query.register(self.callback_flag_question, F.data == "flag_question")
         self.dp.callback_query.register(self.callback_end_onboarding, F.data == "end_onboarding")
+        self.dp.callback_query.register(self.callback_pause_onboarding, F.data == "pause_onboarding")
         self.dp.callback_query.register(self.callback_continue_onboarding, F.data == "continue_onboarding")
         self.dp.callback_query.register(self.callback_process_orphaned, F.data.startswith("process_orphaned:"))
 
@@ -317,12 +342,14 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
         self.dp.callback_query.register(self.callback_start_chat, F.data == "start_chat")
         self.dp.message.register(self.handle_chat_message, ChatStates.active)
 
-        # Feature handlers (заглушки)
-        self.dp.callback_query.register(self.callback_coming_soon, F.data == "assessments")
-        self.dp.callback_query.register(self.callback_coming_soon, F.data == "profile")
-        self.dp.callback_query.register(self.callback_coming_soon, F.data == "goals")
-        self.dp.callback_query.register(self.callback_coming_soon, F.data == "diary")
-        self.dp.callback_query.register(self.callback_coming_soon, F.data == "settings")
+        # 📬 Inbox handlers
+        self.dp.callback_query.register(self.callback_inbox, F.data == "inbox")
+        self.dp.callback_query.register(self.callback_inbox_cancel, F.data == "inbox_cancel")
+        self.dp.message.register(self.handle_inbox_thought, InboxStates.waiting_for_thought)
+
+        # Меню: Знакомство и Профиль (кнопки главного меню)
+        self.dp.callback_query.register(self.callback_start_onboarding, F.data == "start_onboarding")
+        self.dp.callback_query.register(self.callback_profile, F.data == "show_profile")
 
         # Обработчик неизвестных команд
         self.dp.message.register(self.handle_unknown, F.text)
@@ -551,19 +578,38 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
             # Создаем DAO объекты
             self.user_dao = UserDAO(self.db_service)
             self.onboarding_dao = OnboardingDAO(self.db_service)  # 🆕 NEW clean version
+            self.gdpr_dao = GDPRDao(self.db_service)  # 🔒 GDPR delete/export
 
             # 🆕 Передаём DB pool в OrchestratorV2
             await self.onboarding_orchestrator.set_db_pool(self.db_service.pool)
             logger.info("🎯 OrchestratorV2 connected to database")
 
+            # 🛡️ Rate Limiting Middleware (Redis-based)
+            if self.redis_client:
+                from selfology_bot.bot.middleware import RateLimitMiddleware
+                self.dp.message.middleware(RateLimitMiddleware(self.redis_client))
+                logger.info("🛡️ Rate limiting middleware enabled (30 msg/min, 100 AI/day)")
+
+            # 🔬 Beta Monitoring (включается через BETA_MONITORING=true)
+            if os.getenv("BETA_MONITORING", "false").lower() == "true":
+                from selfology_bot.monitoring.beta_events import initialize_beta_recorder
+                from selfology_bot.monitoring.beta_middleware import BetaMonitoringMiddleware
+                recorder = await initialize_beta_recorder(self.db_service.pool)
+                if recorder:
+                    self.dp.message.middleware(BetaMonitoringMiddleware(recorder))
+                    self.dp.callback_query.middleware(BetaMonitoringMiddleware(recorder))
+                    logger.info("🔬 BETA monitoring enabled — all events → beta_events table")
+                else:
+                    logger.warning("🔬 BETA_MONITORING=true but beta_events table missing. Run migration.")
+
             # 🔥 PHASE 2-3 ACTIVE! Инициализируем Chat Coach Service
-            self.chat_coach = ChatCoachService(self.db_service.pool)
+            self.chat_coach = ChatCoachService(self.db_service.pool, redis_client=self.redis_client)
             logger.info("🔥 ChatCoachService ACTIVE with all 6 Phase 2-3 components!")
 
             # 🆕 Инициализируем Monitoring System
             monitoring_enabled = os.getenv("MONITORING_ENABLED", "true").lower() == "true"
             if monitoring_enabled:
-                admin_ids_str = os.getenv("MONITORING_ADMIN_IDS", "98005572")
+                admin_ids_str = os.getenv("MONITORING_ADMIN_IDS", ADMIN_USER_ID)
                 admin_ids = [int(id.strip()) for id in admin_ids_str.split(",") if id.strip()]
 
                 self.monitoring_system = await initialize_onboarding_monitoring(
@@ -594,19 +640,22 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
             available_locales = self.messages.get_available_locales()
             available_categories = self.messages.get_available_categories('ru')
 
-            print("🚀 Selfology Bot Controller")
-            print("=" * 40)
-            print("✅ Simple architecture")
-            print("✅ MessageService integrated")
-            print(f"✅ Database connected to schema: {schema}")
-            print(f"✅ Redis FSM Storage: {REDIS_FSM_HOST}:{REDIS_FSM_PORT}/{REDIS_FSM_DB}")
-            print(f"✅ Instance lock: Active (PID: {os.getpid()})")
-            print(f"✅ Available locales: {available_locales}")
-            print(f"✅ Available categories: {available_categories}")
-            print("🎨 Beautiful messages system active")
-            print("🗄 Database operations ready")
-            print("🔗 Ready for users!")
-            print("=" * 40)
+            logger.info("🚀 Selfology Bot Controller initialized")
+            logger.info(f"✅ DB schema: {schema} | Redis FSM: {REDIS_FSM_HOST}:{REDIS_FSM_PORT}/{REDIS_FSM_DB}")
+            logger.info(f"✅ Instance lock active (PID: {os.getpid()}) | Locales: {available_locales}")
+            logger.info("🔗 Ready for users!")
+
+            # 📋 Устанавливаем меню команд в Telegram
+            from aiogram.types import BotCommand
+            await self.bot.set_my_commands([
+                BotCommand(command="start", description="Главное меню"),
+                BotCommand(command="inbox", description="📬 Быстрый захват мысли"),
+                BotCommand(command="chat", description="💬 Чат с AI-коучем"),
+                BotCommand(command="onboarding", description="🧠 Знакомство"),
+                BotCommand(command="profile", description="📊 Мой профиль"),
+                BotCommand(command="help", description="🆘 Помощь"),
+            ])
+            logger.info("📋 Bot commands menu set")
 
             logger.info("Starting Selfology Bot polling...")
 
@@ -729,7 +778,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
                 capture_output=True,
                 text=True,
                 timeout=15,
-                cwd="/home/ksnk/n8n-enterprise/projects/selfology"
+                cwd=str(Path(__file__).parent)
             )
 
             if result.returncode == 0:
@@ -808,7 +857,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
     async def cmd_debug_on(self, message: Message):
         """Включить debug режим (только для админа)"""
 
-        if str(message.from_user.id) != ADMIN_USER_ID:
+        if str(message.from_user.id) not in ADMIN_IDS:
             await message.answer("❌ Команда доступна только администратору")
             return
 
@@ -822,7 +871,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
     async def cmd_debug_off(self, message: Message):
         """Выключить debug режим (только для админа)"""
 
-        if str(message.from_user.id) != ADMIN_USER_ID:
+        if str(message.from_user.id) not in ADMIN_IDS:
             await message.answer("❌ Команда доступна только администратору")
             return
 
@@ -836,7 +885,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
     async def cmd_debug_status(self, message: Message):
         """Статус debug режима (только для админа)"""
 
-        if str(message.from_user.id) != ADMIN_USER_ID:
+        if str(message.from_user.id) not in ADMIN_IDS:
             await message.answer("❌ Команда доступна только администратору")
             return
 
@@ -879,7 +928,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
     async def cmd_reload_templates(self, message: Message):
         """Перезагрузить шаблоны сообщений (только для админа)"""
 
-        if str(message.from_user.id) != ADMIN_USER_ID:
+        if str(message.from_user.id) not in ADMIN_IDS:
             await message.answer("❌ Команда доступна только администратору")
             return
 
@@ -917,7 +966,7 @@ class SelfologyController(OnboardingHandlersMixin, ProgramHandlersMixin, MenuCha
 async def main():
     """Главная функция"""
 
-    print(f"🚀 Starting Selfology Bot with HOT RELOAD - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    logger.info(f"🚀 Starting Selfology Bot with HOT RELOAD - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
     controller = SelfologyController()
 

@@ -8,6 +8,7 @@ Counter Health Check - мониторинг консистентности сч�
     python scripts/counter_health_check.py stats          # Статистика триггеров
 """
 
+import os
 import asyncio
 import asyncpg
 from typing import Dict, List, Optional
@@ -327,7 +328,7 @@ async def main():
     import sys
 
     # Конфигурация подключения к БД
-    DB_URL = "postgresql://postgres:sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=@localhost:5432/n8n"
+    DB_URL = f"postgresql://postgres:{os.getenv('DB_PASSWORD', '')}@localhost:5432/n8n"
 
     checker = CounterHealthChecker(DB_URL)
     await checker.connect()

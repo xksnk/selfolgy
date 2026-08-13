@@ -8,6 +8,17 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
+def _get_trait(big_five: dict, trait: str, default: float = 0.5) -> float:
+    """Извлечь float из Big Five (поддержка dict и float форматов)"""
+    val = big_five.get(trait, default)
+    if isinstance(val, dict):
+        return float(val.get("score", default))
+    if isinstance(val, (int, float)):
+        return float(val)
+    return default
+
+
 class VectorStorytelling:
     """Создает нарратив путешествия личности"""
 
@@ -31,9 +42,9 @@ class VectorStorytelling:
         breakthroughs = self._find_breakthroughs(evolution_points)
 
         # Строим нарратив
-        narrative = f"""📖 **Ваше путешествие:**
+        narrative = f"""📖 **Твоё путешествие:**
 
-Вы начали как {self._describe_archetype(start)}.
+Ты начинал как {self._describe_archetype(start)}.
 
 """
         # 🔥 FIX: Генерируем УНИКАЛЬНЫЕ описания для каждого breakthrough
@@ -60,10 +71,10 @@ class VectorStorytelling:
 
                     new_quality = f"более глубокое понимание себя"
 
-                narrative += f"Через {trigger}, вы открыли в себе {new_quality}.\n"
+                narrative += f"Через {trigger}, ты открыл в себе {new_quality}.\n"
 
         # Текущее состояние
-        narrative += f"\nСейчас вы - {self._describe_archetype(current)}.\n\n"
+        narrative += f"\nСейчас ты — {self._describe_archetype(current)}.\n\n"
 
         # Траектория
         narrative += self._describe_trajectory(start, current)
@@ -81,8 +92,8 @@ class VectorStorytelling:
     def _describe_archetype(self, point: Dict) -> str:
         """Описывает архетип на основе Big Five"""
         big_five = point.get('big_five', {})
-        o = big_five.get('openness', 0.5)
-        c = big_five.get('conscientiousness', 0.5)
+        o = _get_trait(big_five, 'openness')
+        c = _get_trait(big_five, 'conscientiousness')
 
         if o > 0.7 and c > 0.7:
             return "Организованный Исследователь"
@@ -110,7 +121,7 @@ class VectorStorytelling:
         max_trait = None
 
         for trait in ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism']:
-            delta = current_bf.get(trait, 0.5) - previous_bf.get(trait, 0.5)
+            delta = _get_trait(current_bf, trait) - _get_trait(previous_bf, trait)
             if abs(delta) > max_change:
                 max_change = abs(delta)
                 max_trait = (trait, delta)
@@ -168,7 +179,7 @@ class VectorStorytelling:
 
         changes = []
         for trait in ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism']:
-            delta = current_bf.get(trait, 0.5) - start_bf.get(trait, 0.5)
+            delta = _get_trait(current_bf, trait) - _get_trait(start_bf, trait)
             if abs(delta) > 0.15:
                 direction = "растет" if delta > 0 else "снижается"
                 trait_ru = trait_names.get(trait, trait)  # 🔥 ПЕРЕВОД!
@@ -183,8 +194,8 @@ class VectorStorytelling:
                 else:
                     significance = "немного"
 
-                changes.append(f"- Ваша {trait_ru} {significance} {direction} (на {magnitude_percent}%)")
+                changes.append(f"- Твоя {trait_ru} {significance} {direction} (на {magnitude_percent}%)")
 
         if changes:
             return "**Траектория показывает:**\n" + "\n".join(changes)
-        return "Вы находитесь в стабильной фазе развития."
+        return "Ты находишься в стабильной фазе развития."

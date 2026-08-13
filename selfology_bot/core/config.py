@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     # AI Router Settings
     ai_router_default_model: str = "gpt-4o-mini"
     ai_router_premium_model: str = "gpt-4"
-    ai_router_deep_analysis_model: str = "claude-3-5-sonnet-20241022"
+    ai_router_deep_analysis_model: str = Field(
+        default_factory=lambda: __import__("core.ai_models", fromlist=["DEFAULT_SONNET"]).DEFAULT_SONNET,
+    )
     
     # Cost optimization thresholds
     simple_task_threshold: float = 0.3

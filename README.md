@@ -1,202 +1,126 @@
-# Selfology Bot - AI Psychology Coach
+# Selfology Bot — AI Psychology Coach
 
-FastAPI + Telegram bot implementation for the Selfology AI psychology coaching platform.
+An AI-powered psychology coaching Telegram bot that builds a persistent digital personality model of each user through structured psychological programs and provides personalized coaching conversations.
+
+**Live bot**: [@SelfologyMeCoachBot](https://t.me/SelfologyMeCoachBot)
+
+## What It Does
+
+1. **Structured Self-Discovery** — 29 psychology programs with 657 questions across 190 thematic clusters. Users answer questions; AI analyzes responses in real-time to build a multi-dimensional personality profile.
+
+2. **AI Coaching Chat** — Personalized conversations informed by the user's personality model. The coach adapts communication style, question depth, and intervention techniques based on Big Five traits and conversation history.
+
+3. **Persistent Digital Personality** — Each interaction updates a vector-based personality model stored in Qdrant. The system tracks personality evolution over time, detecting breakthroughs and patterns.
 
 ## Architecture
 
 ```
-FastAPI Core:
-├── Telegram Bot (aiogram) - State management & dialogues
-├── AI Router - Claude/GPT selection logic  
-├── Psychology Engine - Assessment flows & analysis
-├── Vector Store - Qdrant integration for personality patterns
-└── Database - PostgreSQL for user profiles & history
-
-n8n Integration:
-├── Complex workflows via webhooks
-├── Scheduled analysis tasks
-├── External service integrations
-└── Background processing
+                    Telegram User
+                         |
+                    aiogram FSM (Redis)
+                         |
+              SelfologyController (Mixins)
+                /        |        \
+    Onboarding      AI Coach      Profile
+    Orchestrator    Service       Service
+        |              |              |
+   ClusterRouter   6 Components   UserDAO
+   AnalysisPipeline    |
+   FatigueDetector     |
+        |              |
+   +---------+---------+---------+
+   |         |         |         |
+PostgreSQL  Qdrant   OpenAI   Anthropic
+(profiles)  (vectors) (embed)  (analysis)
 ```
 
-## Features
+### AI Coach Components
 
-- **🧠 Psychological Assessment**: Big Five personality test + values + goals
-- **🤖 AI Routing**: Smart model selection (Claude/GPT-4/GPT-4o-mini) 
-- **💬 Intelligent Chat**: Context-aware conversations with personality memory
-- **📊 Vector Analysis**: Semantic search through user history and patterns
-- **🎯 Goal Tracking**: Progress monitoring and AI insights
-- **🔒 Privacy First**: GDPR compliant with data control options
+| Component | Purpose |
+|-----------|---------|
+| **Enhanced AI Router** | Routes to Claude/GPT-4/GPT-4o-mini based on psychological context |
+| **Adaptive Communication** | Adjusts depth, tone, structure based on Big Five traits |
+| **Deep Question Generator** | 5 categories: contradictions, patterns, resistance, desires, deepening |
+| **Micro Interventions** | Reframing, anchoring, gentle challenge techniques |
+| **Confidence Calculator** | 5-factor scoring for honest uncertainty communication |
+| **Vector Storytelling** | 132-point personality narrative with breakthrough detection |
 
-## Quick Start
+### Smart AI Routing
 
-### 1. Environment Setup
+Cost optimization through intelligent model selection:
 
-```bash
-# Copy environment template
-cp .env.example .env
-
-# Edit .env with your API keys:
-# - TELEGRAM_BOT_TOKEN
-# - ANTHROPIC_API_KEY  
-# - OPENAI_API_KEY
-# - DATABASE_URL
-# - QDRANT_URL
+```
+GPT-4o-mini (80%) — simple interactions       ~$0.15/1M tokens
+GPT-4o      (15%) — emotional support         ~$2.50/1M tokens
+Claude       (5%) — crisis, deep psychology   ~$3.00/1M tokens
 ```
 
-### 2. Install Dependencies
+Result: ~$0.25/user/month vs $1.50+ with single premium model.
 
-```bash
-pip install -r requirements.txt
-# or
-pip install -e .
-```
+## Tech Stack
 
-### 3. Database Setup
+- **Bot Framework**: aiogram 3.x + Redis FSM (persistent states)
+- **Database**: PostgreSQL (user profiles, answers, analysis)
+- **Vector DB**: Qdrant (personality embeddings, semantic search)
+- **AI Models**: OpenAI GPT-4o/mini + Anthropic Claude Sonnet
+- **Embeddings**: OpenAI text-embedding-3-small (1536D)
+- **Infrastructure**: Docker, Redis (FSM + cache + instance locking)
 
-```bash
-# Initialize Alembic
-alembic init alembic
+## Key Design Decisions
 
-# Create initial migration
-alembic revision --autogenerate -m "Initial tables"
+**RAG for Personality Context** — LLMs don't have persistent memory. On each conversation, the system retrieves the user's personality vector from Qdrant + recent analysis from PostgreSQL and builds a ~5K token "dossier" in the system prompt. The LLM operates as if it deeply knows the user.
 
-# Run migrations
-alembic upgrade head
-```
+**Cluster-Based Onboarding** — Instead of a linear questionnaire, questions are organized into thematic clusters within programs. Three modes: AI auto-selection (builds profile fastest), manual program choice, or resume unfinished clusters.
 
-### 4. Start Services
+**Energy Safety** — Questions have energy dynamics (OPENING, NEUTRAL, PROCESSING, HEAVY, HEALING). The system never sequences HEAVY->HEAVY questions and always balances with HEALING. A fatigue detector monitors user engagement patterns.
 
-Required services:
-- PostgreSQL database
-- Qdrant vector database
-- Redis (optional, for caching)
-
-```bash
-# Development mode (polling)
-python main.py
-
-# Production mode (webhook)
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-
-## AI Router Cost Optimization
-
-The system uses intelligent model routing to optimize both quality and cost:
-
-| Model | Use Case | Avg Cost | Usage % |
-|-------|----------|----------|---------|
-| GPT-4o-mini | Validation, simple tasks | $0.01 | 80% |
-| GPT-4 | Daily chat, coaching | $0.05 | 15% |
-| Claude Sonnet | Deep psychological analysis | $0.15 | 5% |
-
-**Result**: ~$0.25/user/month vs $1.50+ with single premium model
+**Single Instance Locking** — Redis SET NX prevents duplicate bot instances (common issue with Telegram long polling).
 
 ## Project Structure
 
 ```
 selfology_bot/
-├── core/           # FastAPI core, config, database
-├── models/         # SQLAlchemy models
-├── bot/            # Telegram bot handlers and states
-├── ai/             # AI clients and routing logic
-├── services/       # Business logic services
-└── __init__.py
+  bot/handlers/        — Telegram handler mixins (onboarding, program, chat)
+  services/onboarding/ — Orchestrator, ClusterRouter, AnalysisPipeline, FatigueDetector
+  ai/                  — AI clients and routing logic
+  analysis/            — Answer analyzer, trait extractor, embedding creator
+  database/            — DAO layer (UserDAO, OnboardingDAO, AnalysisDAO)
+  messages/            — Template system with human-readable names
+  monitoring/          — Auto-retry, pipeline checks, metrics
 
-main.py            # FastAPI application entry point
-requirements.txt   # Python dependencies
-alembic/           # Database migrations
+services/
+  chat_coach.py        — ChatCoachService (6 AI coaching components)
+  message_analyzer.py  — Message intent/emotion analysis
+
+coach/components/      — Individual coaching components
+intelligent_question_core/ — 657 questions database with metadata
+
+selfology_controller.py — Main entry point
 ```
 
-## Key Components
+## Running Locally
 
-### AI Router (`ai/router.py`)
-Intelligent model selection based on:
-- Task complexity analysis
-- User tier (free/premium)  
-- Cost optimization
-- Context requirements
-
-### Vector Service (`services/vector_service.py`)
-- Personality profile embeddings
-- Semantic search through chat history
-- Pattern detection and insights
-- Context retrieval for AI conversations
-
-### Assessment Handler (`bot/handlers/assessment.py`)
-- Big Five personality test (20 questions)
-- Values assessment (5 categories)
-- Goal setting and prioritization
-- AI analysis and insights generation
-
-## n8n Integration
-
-The bot integrates with n8n workflows via webhooks for:
-
-- **Complex Analysis**: Weekly deep personality insights
-- **Scheduled Tasks**: Daily check-ins, progress reports
-- **External APIs**: Calendar, note apps, fitness trackers
-- **Background Processing**: Large dataset analysis
-
-Webhook endpoint: `POST /n8n/webhook`
-
-## Development
-
-### Testing
 ```bash
-pytest tests/
+# Prerequisites: PostgreSQL, Redis, Qdrant running
+
+# Setup
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+
+# Configure
+cp .env.example .env  # Add: BOT_TOKEN, DB_PASSWORD, OPENAI_API_KEY, ANTHROPIC_API_KEY
+
+# Initialize database
+python scripts/setup_database.py
+
+# Run with hot reload
+./run-local.sh
 ```
-
-### Code Formatting
-```bash
-black selfology_bot/
-ruff selfology_bot/
-```
-
-### Database Migrations
-```bash
-# Create new migration
-alembic revision --autogenerate -m "Description"
-
-# Apply migrations
-alembic upgrade head
-
-# Rollback
-alembic downgrade -1
-```
-
-## Deployment
-
-### Docker (Recommended)
-```bash
-docker build -t selfology-bot .
-docker run -d --name selfology-bot \
-  --env-file .env \
-  -p 8000:8000 \
-  selfology-bot
-```
-
-### Manual Deployment
-1. Set up PostgreSQL and Qdrant
-2. Configure environment variables
-3. Run database migrations
-4. Start with `uvicorn main:app --host 0.0.0.0 --port 8000`
-5. Set up Telegram webhook (production only)
-
-## API Endpoints
-
-- `GET /` - Health check and bot info
-- `GET /health` - Service status
-- `POST /webhook` - Telegram webhook (production)
-- `POST /n8n/webhook` - n8n integration
-
-## Contributing
-
-1. Fork the repository
-2. Create feature branch
-3. Make changes with tests
-4. Submit pull request
 
 ## License
 
-Private project - All rights reserved
+Private project. All rights reserved.
+
+---
+
+Built by [@ksnk](https://ksnk.me) | Part of the [Selfology](https://selfology.me) framework

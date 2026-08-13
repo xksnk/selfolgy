@@ -90,11 +90,10 @@
     "access_denied": {
       "buttons": [
         [
-          {"text": "⚙️ Настройки", "callback_data": "settings"},
-          {"text": "👑 Premium", "callback_data": "upgrade_premium"}
+          {"text": "🆘 Поддержка", "url": "https://t.me/selfology_support"}
         ],
         [
-          {"text": "🆘 Поддержка", "url": "https://t.me/selfology_support"}
+          {"text": "🏠 Главное меню", "callback_data": "main_menu"}
         ]
       ]
     },

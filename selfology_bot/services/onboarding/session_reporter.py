@@ -1,19 +1,22 @@
 """
-Session Reporter - Comprehensive analytics and reporting for completed onboarding sessions
-Generates detailed reports with router performance, engagement metrics, and insights
+Session Reporter — аналитика и отчётность для завершённых сессий онбординга
+Собирает метрики роутера, вовлечённости, доменов и генерирует инсайты
 """
 
-import json
+import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any
 from collections import Counter, defaultdict
 
 from selfology_bot.database.onboarding_dao import OnboardingDAO
+from selfology_bot.services.onboarding.report_formatter import ReportFormatterMixin
+
+logger = logging.getLogger(__name__)
 
 
-class SessionReportGenerator:
-    """Generates comprehensive reports for completed onboarding sessions"""
+class SessionReportGenerator(ReportFormatterMixin):
+    """Генерирует комплексные отчёты для завершённых сессий онбординга"""
 
     def __init__(self, onboarding_dao: OnboardingDAO, reports_dir: str = "reports/sessions"):
         self.dao = onboarding_dao
@@ -26,21 +29,21 @@ class SessionReportGenerator:
         session_data: Dict[str, Any]
     ) -> Dict[str, Any]:
         """
-        Generate comprehensive session report
+        Генерирует комплексный отчёт сессии
 
         Args:
-            session_id: Session ID
-            user_id: User ID
-            session_data: Session context data from orchestrator
+            session_id: ID сессии
+            user_id: ID пользователя
+            session_data: Контекст сессии из оркестратора
 
         Returns:
-            Complete report dictionary
+            Полный словарь отчёта
         """
-        # Collect data from DB
+        # Собираем данные из БД
         answers = await self.dao.get_session_answers(session_id)
         ai_insights = await self.dao.get_session_analysis_insights(session_id)
 
-        # Build report sections
+        # Собираем секции отчёта
         report = {
             "session_info": self._build_session_info(session_id, user_id, session_data),
             "participation": self._analyze_participation(answers, session_data),
@@ -61,7 +64,7 @@ class SessionReportGenerator:
         user_id: int,
         session_data: Dict
     ) -> Dict[str, Any]:
-        """Basic session metadata"""
+        """Базовые метаданные сессии"""
         return {
             "session_id": session_id,
             "user_id": user_id,
@@ -76,7 +79,7 @@ class SessionReportGenerator:
         answers: List[Dict],
         session_data: Dict
     ) -> Dict[str, Any]:
-        """Analyze user participation metrics"""
+        """Анализ метрик участия пользователя"""
         total_asked = session_data.get("questions_asked", 0)
         answered = len([a for a in answers if a.get("is_answered")])
         skipped = len([a for a in answers if a.get("is_skipped")])
@@ -100,11 +103,11 @@ class SessionReportGenerator:
         session_data: Dict,
         answers: List[Dict]
     ) -> Dict[str, Any]:
-        """Analyze router decision-making performance"""
-        # Extract router events from session_data
+        """Анализ производительности роутера вопросов"""
+        # Извлекаем события роутера из данных сессии
         router_events = session_data.get("router_events", [])
 
-        # Count strategy usage
+        # Подсчёт использования стратегий
         strategy_counter = Counter()
         fallback_count = 0
         flagged_filtered = 0
@@ -129,7 +132,7 @@ class SessionReportGenerator:
         answers: List[Dict],
         ai_insights: List[Dict]
     ) -> Dict[str, Any]:
-        """Analyze domain coverage and interest levels"""
+        """Анализ покрытия доменов и уровня интереса"""
         domain_stats = defaultdict(lambda: {
             "questions_asked": 0,
             "questions_answered": 0,
@@ -140,7 +143,7 @@ class SessionReportGenerator:
             "crisis": 0
         })
 
-        # Create insight lookup by question_id
+        # Lookup инсайтов по question_id
         insights_by_question = {
             insight["question_json_id"]: insight
             for insight in ai_insights
@@ -154,7 +157,7 @@ class SessionReportGenerator:
             if answer.get("is_answered"):
                 stats["questions_answered"] += 1
 
-                # Get AI insights for this answer
+                # AI-инсайты для этого ответа
                 insight = insights_by_question.get(answer.get("question_json_id"))
                 if insight:
                     quality = insight.get("quality_score", 0)
@@ -170,7 +173,7 @@ class SessionReportGenerator:
                     elif special == "crisis":
                         stats["crisis"] += 1
 
-        # Calculate averages
+        # Рассчитываем средние значения
         domain_analysis = {}
         for domain, stats in domain_stats.items():
             if stats["quality_scores"]:
@@ -181,7 +184,7 @@ class SessionReportGenerator:
             else:
                 stats["avg_quality"] = 0
 
-            # Remove raw scores list (keep only average)
+            # Убираем сырые скоры (оставляем только среднее)
             stats.pop("quality_scores")
             domain_analysis[domain] = stats
 
@@ -193,7 +196,7 @@ class SessionReportGenerator:
         }
 
     def _analyze_depth_progression(self, answers: List[Dict]) -> Dict[str, Any]:
-        """Analyze progression through depth levels"""
+        """Анализ прогрессии по уровням глубины"""
         depth_counter = Counter()
         depth_sequence = []
 
@@ -213,7 +216,7 @@ class SessionReportGenerator:
         answers: List[Dict],
         ai_insights: List[Dict]
     ) -> Dict[str, Any]:
-        """Analyze engagement trends over session"""
+        """Анализ трендов вовлечённости за сессию"""
         insights_by_question = {
             insight["question_json_id"]: insight
             for insight in ai_insights
@@ -241,11 +244,11 @@ class SessionReportGenerator:
         ai_insights: List[Dict],
         answers: List[Dict]
     ) -> Dict[str, Any]:
-        """Identify breakthrough moments and crisis points"""
+        """Определение прорывных моментов и кризисных точек"""
         breakthroughs = []
         crisis_points = []
 
-        # Create answer lookup
+        # Lookup ответов по question_id
         answers_by_question = {
             answer["question_json_id"]: answer
             for answer in answers
@@ -280,7 +283,7 @@ class SessionReportGenerator:
         ai_insights: List[Dict],
         session_data: Dict
     ) -> Dict[str, Any]:
-        """Generate actionable insights for next session"""
+        """Генерация рекомендаций для следующей сессии"""
         insights = {
             "strengths": [],
             "areas_for_exploration": [],
@@ -289,7 +292,7 @@ class SessionReportGenerator:
             "energy_balance": None
         }
 
-        # Analyze domain interest
+        # Анализ интереса по доменам
         domain_quality = defaultdict(list)
         for insight in ai_insights:
             answer = next((a for a in answers if a["question_json_id"] == insight["question_json_id"]), None)
@@ -297,21 +300,21 @@ class SessionReportGenerator:
                 domain = answer.get("domain", "UNKNOWN")
                 domain_quality[domain].append(insight.get("quality_score", 0))
 
-        # Find high-interest domains
+        # Находим домены с высоким интересом
         for domain, scores in domain_quality.items():
             avg = sum(scores) / len(scores) if scores else 0
             if avg > 0.7:
                 insights["strengths"].append(f"High engagement in {domain}")
                 insights["recommended_domains"].append(domain)
 
-        # Find unexplored domains
+        # Находим неисследованные домены
         all_domains = ["IDENTITY", "WORK", "RELATIONSHIPS", "EMOTIONS", "VALUES", "BODY", "CRISIS"]
         explored = set(domain_quality.keys())
         unexplored = set(all_domains) - explored
         if unexplored:
             insights["areas_for_exploration"] = list(unexplored)
 
-        # Recommend depth
+        # Рекомендация по глубине
         depth_counter = Counter(a.get("depth_level") for a in answers)
         if depth_counter.get("CORE", 0) > 0:
             insights["recommended_depth"] = "CORE"
@@ -322,10 +325,10 @@ class SessionReportGenerator:
 
         return insights
 
-    # Helper methods
+    # --- Вспомогательные методы ---
 
     def _calc_avg_candidates(self, router_events: List[Dict]) -> float:
-        """Calculate average candidates per selection"""
+        """Среднее количество кандидатов за один выбор"""
         candidate_counts = [
             event.get("candidate_count", 0)
             for event in router_events
@@ -336,7 +339,7 @@ class SessionReportGenerator:
         return 0
 
     def _find_top_domain(self, domain_analysis: Dict, metric: str) -> str:
-        """Find domain with highest metric value"""
+        """Находит домен с наивысшим значением метрики"""
         if not domain_analysis:
             return "NONE"
 
@@ -347,7 +350,7 @@ class SessionReportGenerator:
         return top_domain[0]
 
     def _get_deepest_level(self, depth_sequence: List[str]) -> str:
-        """Get deepest level reached in session"""
+        """Определяет самый глубокий уровень, достигнутый за сессию"""
         depth_order = ["SURFACE", "CONSCIOUS", "EDGE", "SHADOW", "CORE"]
         reached = set(depth_sequence)
         for depth in reversed(depth_order):
@@ -356,18 +359,18 @@ class SessionReportGenerator:
         return "SURFACE"
 
     def _check_smooth_progression(self, depth_sequence: List[str]) -> bool:
-        """Check if depth progression was smooth (no big jumps)"""
+        """Проверяет плавность прогрессии глубины (нет резких скачков)"""
         depth_map = {"SURFACE": 1, "CONSCIOUS": 2, "EDGE": 3, "SHADOW": 4, "CORE": 5}
         numeric_sequence = [depth_map.get(d, 0) for d in depth_sequence]
 
-        # Check for jumps > 2 levels
+        # Проверяем скачки > 2 уровней
         for i in range(1, len(numeric_sequence)):
             if abs(numeric_sequence[i] - numeric_sequence[i-1]) > 2:
                 return False
         return True
 
     def _is_increasing(self, trend: List[float]) -> bool:
-        """Check if trend is generally increasing"""
+        """Проверяет, растёт ли тренд в целом"""
         if len(trend) < 3:
             return False
 
@@ -377,126 +380,12 @@ class SessionReportGenerator:
         return second_half_avg > first_half_avg
 
     def _check_stability(self, trend: List[float]) -> bool:
-        """Check if engagement remained stable (no dramatic drops)"""
+        """Проверяет стабильность вовлечённости (нет резких падений)"""
         if len(trend) < 2:
             return True
 
-        # Check for drops > 0.3
+        # Проверяем падения > 0.3
         for i in range(1, len(trend)):
             if trend[i-1] - trend[i] > 0.3:
                 return False
         return True
-
-    async def save_report_files(
-        self,
-        report: Dict[str, Any],
-        user_id: int,
-        session_id: int
-    ) -> Dict[str, str]:
-        """
-        Save report to JSON and Markdown files
-
-        Returns:
-            Dict with file paths
-        """
-        # Create user directory
-        user_dir = self.reports_dir / str(user_id)
-        user_dir.mkdir(parents=True, exist_ok=True)
-
-        # Save JSON
-        json_path = user_dir / f"session_{session_id}.json"
-        with open(json_path, "w", encoding="utf-8") as f:
-            json.dump(report, f, ensure_ascii=False, indent=2)
-
-        # Save Markdown
-        md_path = user_dir / f"session_{session_id}.md"
-        markdown_content = self._format_markdown(report)
-        with open(md_path, "w", encoding="utf-8") as f:
-            f.write(markdown_content)
-
-        return {
-            "json": str(json_path),
-            "markdown": str(md_path)
-        }
-
-    def _format_markdown(self, report: Dict[str, Any]) -> str:
-        """Format report as human-readable Markdown"""
-        md = []
-
-        # Header
-        session_info = report["session_info"]
-        md.append(f"# 📊 Session Report #{session_info['session_id']}")
-        md.append(f"**User:** {session_info['user_id']}")
-        md.append(f"**Status:** {session_info['status']}")
-        md.append(f"**Completed:** {session_info['completed_at']}")
-        md.append("")
-
-        # Participation
-        part = report["participation"]
-        md.append("## 👤 Participation")
-        md.append(f"- Questions asked: {part['questions_asked']}")
-        md.append(f"- Answered: {part['questions_answered']} ({part['answer_rate']}%)")
-        md.append(f"- Skipped: {part['questions_skipped']}")
-        md.append(f"- Avg answer length: {part['avg_answer_length']} chars")
-        md.append(f"- Completion: {part['completion_percentage']}%")
-        md.append("")
-
-        # Router Performance
-        router = report["router_performance"]
-        md.append("## 🎯 Router Performance")
-        md.append(f"**Strategies used:**")
-        for strategy, count in router["strategies_used"].items():
-            md.append(f"- {strategy}: {count}")
-        md.append(f"- Fallbacks: {router['fallback_count']}")
-        md.append(f"- Flagged filtered: {router['flagged_questions_filtered']}")
-        md.append("")
-
-        # Domain Analysis
-        domains = report["domain_analysis"]
-        md.append("## 🗺️ Domain Coverage")
-        md.append(f"**Covered:** {domains['domains_covered']} domains")
-        md.append(f"**Most engaged:** {domains['most_engaged_domain']}")
-        md.append(f"**Most emotional:** {domains['most_emotional_domain']}")
-        md.append("")
-
-        # Special Moments
-        special = report["special_moments"]
-        if special["total_special_moments"] > 0:
-            md.append("## ✨ Special Moments")
-            md.append(f"- Breakthroughs: {len(special['breakthroughs'])}")
-            md.append(f"- Crisis points: {len(special['crisis_points'])}")
-            md.append("")
-
-        # Insights
-        insights = report["insights"]
-        md.append("## 💡 Insights")
-        if insights["strengths"]:
-            md.append("**Strengths:**")
-            for strength in insights["strengths"]:
-                md.append(f"- {strength}")
-        if insights["recommended_domains"]:
-            md.append(f"**Recommended domains:** {', '.join(insights['recommended_domains'])}")
-        md.append(f"**Recommended depth:** {insights['recommended_depth']}")
-        md.append("")
-
-        return "\n".join(md)
-
-    def format_telegram_digest(self, report: Dict[str, Any]) -> str:
-        """Format brief digest for Telegram notification"""
-        part = report["participation"]
-        domains = report["domain_analysis"]
-        special = report["special_moments"]
-
-        digest = [
-            "🎉 <b>Сессия онбординга завершена!</b>\n",
-            f"📊 <b>Участие:</b> {part['questions_answered']}/{part['questions_asked']} ответов ({part['answer_rate']}%)",
-            f"🗺️ <b>Домены:</b> исследовано {domains['domains_covered']}, лучший — {domains['most_engaged_domain']}",
-        ]
-
-        if special["total_special_moments"] > 0:
-            digest.append(f"✨ <b>Особые моменты:</b> {len(special['breakthroughs'])} прорывов, {len(special['crisis_points'])} кризисов")
-
-        engagement = report["engagement_trends"]
-        digest.append(f"📈 <b>Вовлеченность:</b> {engagement['avg_quality_score']:.1f}/1.0 ({engagement['quality_trend']})")
-
-        return "\n".join(digest)

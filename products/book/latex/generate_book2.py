@@ -76,7 +76,7 @@ LANG = args.lang
 CONFIG = LANG_CONFIG[LANG]
 
 # Загрузка данных из соответствующего языкового файла
-BASE_PATH = '/home/ksnk/microservices/critical/selfology-bot/intelligent_question_core/data'
+BASE_PATH = '/home/ksnk/platforms/selfology-bot/intelligent_question_core/data'
 DATA_FILES = {
     'ru': f'{BASE_PATH}/selfology_master.json',
     'en': f'{BASE_PATH}/selfology_master_en.json',
@@ -670,6 +670,9 @@ book_title = CONFIG['book_title']
 book_subtitle = CONFIG['book_subtitle']
 output.append(f"\\bookcover{{{book_title}}}{{{book_subtitle}}}{{{year}}}")
 
+# Страница с правами
+output.append(f"\\copyrightpage{{{LANG}}}")
+
 # Оглавление (для Book 2 показываем части)
 output.append("\\booktoc")
 
@@ -703,9 +706,9 @@ output.append(r'\end{document}')
 
 # Сохранение - файл зависит от языка
 OUTPUT_FILES = {
-    'ru': '/home/ksnk/microservices/critical/selfology-bot/products/book/latex/selfology-book2.tex',
-    'en': '/home/ksnk/microservices/critical/selfology-bot/products/book/latex/selfology-book2-en.tex',
-    'es': '/home/ksnk/microservices/critical/selfology-bot/products/book/latex/selfology-book2-es.tex',
+    'ru': '/home/ksnk/platforms/selfology-bot/products/book/latex/selfology-book2.tex',
+    'en': '/home/ksnk/platforms/selfology-bot/products/book/latex/selfology-book2-en.tex',
+    'es': '/home/ksnk/platforms/selfology-bot/products/book/latex/selfology-book2-es.tex',
 }
 OUTPUT_FILE = OUTPUT_FILES[LANG]
 

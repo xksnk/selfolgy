@@ -1,0 +1,212 @@
+{
+  "welcome": {
+    "template": "\ud83c\udf1f <b>Welcome to Selfology!</b>\n\nI am your personal AI coach for deep self-discovery.\n\n<b>What awaits you:</b>\n\u2705 Psychological personality assessment\n\u2705 Personalized insights and recommendations\n\u2705 Smart journal with pattern analysis\n\u2705 Goal and progress tracking\n\nTo get started, I need your consent to process data in accordance with GDPR.",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "welcome_returning": {
+    "template": "\ud83c\udf1f <b>Welcome back, {{ user_name }}!</b>\n\nGreat to see you again. Shall we continue working on your growth?\n\n\ud83d\udcca Your progress:\n\u2022 Assessments completed: {{ completed_assessments }}\n\u2022 Days in chat: {{ chat_days }}\n\u2022 Goals achieved: {{ achieved_goals }}\n\nChoose an action from the menu below.",
+    "variables": ["user_name", "completed_assessments", "chat_days", "achieved_goals"],
+    "parse_mode": "HTML"
+  },
+
+  "gdpr_consent": {
+    "template": "\ud83d\udccb <b>Personal Data Processing</b>\n\nSelfology processes the following data:\n\u2022 Telegram ID and user profile\n\u2022 Responses to psychological questionnaires\n\u2022 Chat messages for analysis\n\u2022 Analytical data and insights\n\n\ud83d\udd12 <b>Your data is protected:</b>\n\u2022 Encryption in transit and at rest\n\u2022 Local storage within the EU\n\u2022 Right to export and delete your data\n\u2022 Pseudonymization before sending to AI\n\n\ud83c\udfaf <b>Purpose of processing:</b>\nProviding personalized AI coaching for personal development\n\n<i>Full policy: https://selfology.me/privacy</i>\n\nDo you consent to data processing?",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "gdpr_accepted": {
+    "template": "\u2705 <b>Thank you for your consent!</b>\n\nNow we can begin your journey of self-discovery.\n\nThe first step is a personality assessment. It takes about 10 minutes and will help me understand you better.\n\n\ud83e\udde0 <b>The assessment includes:</b>\n\u2022 Big Five model (5 core personality traits)\n\u2022 Values and motivation analysis\n\u2022 Thinking and decision-making style\n\u2022 Communication preferences\n\nReady to begin?",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "gdpr_declined": {
+    "template": "\u274c <b>Consent Declined</b>\n\nWithout consent to data processing, I am unable to provide personalized coaching.\n\n\ud83d\udca1 <b>What this means:</b>\n\u2022 I won't be able to remember our conversations\n\u2022 No personalized recommendations\n\u2022 Psychological assessments unavailable\n\u2022 Limited functionality\n\nYou can change your decision at any time via /settings.\n\nOr learn more about how we protect your data.",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "assessment_intro": {
+    "template": "\ud83e\udde0 <b>Personality Assessment</b>\n\nWe will now conduct a scientifically validated assessment based on the Big Five model \u2014 the most reliable personality description system in psychology.\n\n\ud83d\udcdd <b>How it works:</b>\n\u2022 {{ total_questions }} short questions\n\u2022 Approximately {{ estimated_time }} minutes\n\u2022 There are no right or wrong answers\n\u2022 Answer honestly and intuitively\n\n\ud83c\udfaf <b>What you will receive:</b>\n\u2022 A detailed personality profile\n\u2022 Strengths and areas for growth\n\u2022 Personalized recommendations\n\u2022 Tailored development strategies\n\nReady to start the first question?",
+    "variables": ["total_questions", "estimated_time"],
+    "parse_mode": "HTML"
+  },
+
+  "assessment_progress": {
+    "template": "\ud83d\udcca <b>Assessment Progress</b>\n\n{{ progress_bar }}\n\nQuestion {{ current_question }} of {{ total_questions }}\n\n{{ question_text }}\n\n<i>Choose the most fitting option:</i>",
+    "variables": ["progress_bar", "current_question", "total_questions", "question_text"],
+    "parse_mode": "HTML"
+  },
+
+  "assessment_completed": {
+    "template": "\ud83c\udf89 <b>Assessment Complete!</b>\n\nGreat job! You have answered all the questions. I am now analyzing your responses with AI.\n\n\u23f3 <b>The analysis includes:</b>\n\u2022 Calculating Big Five scores\n\u2022 Identifying patterns in your responses\n\u2022 Building your personal profile\n\u2022 Preparing recommendations\n\n<i>This will take about a minute...</i>\n\nFeel free to grab a cup of tea while I work \u2615",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "onboarding_question": {
+    "template": "\ud83e\udde0 <b>Question {{ question_number }}/{{ total_questions }}</b> | Total: {{ total_lifetime }}/693\n\n\u2753 {{ question_text }}{% if elaboration_content %}\n\n\ud83d\udca1 <b>{{ elaboration_icon }} Additional context:</b>\n<i>{{ elaboration_content }}</i>{% endif %}\n\n\ud83d\udcab <i>Answer as you feel \u2014 there are no right or wrong answers</i>{% if is_admin %}\n\n\ud83d\udd0d <b>Debug (admin only):</b>\n\u2022 ID: {{ question_id }}\n\u2022 Topic: {{ domain_human }}\n\u2022 Depth: {{ depth_human }}\n\u2022 Energy: {{ energy_human }}{% if elaboration_type %}\n\u2022 Elaboration: {{ elaboration_type }} ({{ elaboration_priority }}){% endif %}{% endif %}",
+    "variables": ["question_number", "total_questions", "total_lifetime", "question_text", "question_id", "is_admin", "domain_human", "depth_human", "energy_human", "elaboration_content", "elaboration_type", "elaboration_priority", "elaboration_icon"],
+    "parse_mode": "HTML"
+  },
+
+  "onboarding_finished": {
+    "template": "\u2728 <b>Welcome to Selfology, {{ user_name }}!</b>\n\nYou have successfully completed the onboarding. All features are now available:\n\n\ud83e\udde0 <b>Your profile is ready</b>\n\u2022 Personality traits identified\n\u2022 AI tailored to your communication style\n\u2022 Recommendation system activated\n\n\ud83d\udcac <b>What to do next:</b>\n\u2022 Start a conversation with your AI coach\n\u2022 Explore your psychological profile\n\u2022 Set your first development goals\n\u2022 Keep a self-reflection journal\n\nReady to begin your journey of self-discovery?",
+    "variables": ["user_name"],
+    "parse_mode": "HTML"
+  },
+
+  "keyboards": {
+    "gdpr_consent": {
+      "buttons": [
+        [{"text": "\u2705 I Agree", "callback_data": "gdpr_accept"}],
+        [{"text": "\u274c I Decline", "callback_data": "gdpr_decline"}],
+        [{"text": "\u2139\ufe0f More About My Data", "callback_data": "gdpr_details"}]
+      ]
+    },
+
+    "gdpr_declined": {
+      "buttons": [
+        [{"text": "\ud83d\udd04 Reconsider", "callback_data": "gdpr_reconsider"}],
+        [{"text": "\ud83d\udd12 Learn About Data Protection", "callback_data": "privacy_info"}],
+        [{"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}]
+      ]
+    },
+
+    "start_assessment": {
+      "buttons": [
+        [{"text": "\ud83d\ude80 Start Assessment", "callback_data": "assessment_start"}],
+        [{"text": "\u2753 Learn More", "callback_data": "assessment_info"}],
+        [{"text": "\u23f0 Take It Later", "callback_data": "assessment_later"}]
+      ]
+    },
+
+    "assessment_continue": {
+      "buttons": [
+        [{"text": "\u25b6\ufe0f Continue", "callback_data": "assessment_continue"}],
+        [{"text": "\u23f8\ufe0f Pause", "callback_data": "assessment_pause"}],
+        [{"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}]
+      ]
+    },
+
+    "onboarding_answers": {
+      "buttons": [
+        [
+          {"text": "1\ufe0f\u20e3 Strongly Disagree", "callback_data": "answer_1"},
+          {"text": "2\ufe0f\u20e3 Disagree", "callback_data": "answer_2"}
+        ],
+        [
+          {"text": "3\ufe0f\u20e3 Neutral", "callback_data": "answer_3"},
+          {"text": "4\ufe0f\u20e3 Agree", "callback_data": "answer_4"}
+        ],
+        [
+          {"text": "5\ufe0f\u20e3 Strongly Agree", "callback_data": "answer_5"}
+        ],
+        [
+          {"text": "\u23f8\ufe0f Pause", "callback_data": "onboarding_pause"},
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ]
+      ]
+    },
+
+    "onboarding_complete": {
+      "buttons": [
+        [{"text": "\ud83d\udcac Start AI Chat", "callback_data": "start_chat"}],
+        [{"text": "\ud83d\udcca View Profile", "callback_data": "show_profile"}],
+        [{"text": "\ud83c\udfaf Set Goals", "callback_data": "set_goals"}]
+      ]
+    },
+
+    "onboarding_answer_buttons": {
+      "buttons": [
+        [{"text": "\u270d\ufe0f Answer in Text", "callback_data": "answer_text"}],
+        [{"text": "\u23ed\ufe0f Skip Question", "callback_data": "skip_question"}],
+        [{"text": "\ud83c\udfc1 Finish for Today", "callback_data": "end_session"}]
+      ]
+    },
+
+    "admin_answer_buttons": {
+      "buttons": [
+        [{"text": "\u23ed\ufe0f Skip Question", "callback_data": "skip_question"}],
+        [{"text": "\ud83d\udea7 Flag for Review", "callback_data": "flag_question"}],
+        [{"text": "\ud83c\udfc1 End Onboarding", "callback_data": "end_onboarding"}]
+      ]
+    },
+
+    "fatigue_high": {
+      "buttons": [
+        [{"text": "\ud83c\udfc1 Finish for Today", "callback_data": "end_session"}],
+        [{"text": "\u26a1 No, I'm Still Interested!", "callback_data": "continue_despite_fatigue"}]
+      ]
+    },
+
+    "fatigue_medium": {
+      "buttons": [
+        [{"text": "\u23f8\ufe0f 5-Minute Break", "callback_data": "pause_5min"}],
+        [{"text": "\u2705 Keep Going", "callback_data": "continue_session"}],
+        [{"text": "\ud83c\udfc1 That's Enough for Today", "callback_data": "end_session"}]
+      ]
+    },
+
+    "admin_question_actions": {
+      "buttons": [
+        [{"text": "\ud83d\udea7 Flag for Review", "callback_data": "flag_question"}],
+        [{"text": "\ud83d\udcca Question Stats", "callback_data": "question_stats"}],
+        [{"text": "\ud83d\udd0d Full Debug", "callback_data": "full_debug"}]
+      ]
+    },
+
+    "session_completed": {
+      "buttons": [
+        [{"text": "\u25b6\ufe0f Continue Onboarding", "callback_data": "continue_onboarding"}],
+        [{"text": "\ud83d\udcac Chat with AI Coach", "callback_data": "start_chat"}],
+        [{"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}]
+      ]
+    }
+  },
+
+  "fatigue_detected_high": {
+    "template": "\ud83d\ude0c <b>Looks like you might be getting tired</b>\n\n\ud83c\udfaf We have already learned a lot about you!\n\ud83d\udcca Completed: {{ question_count }}/693 questions\n\nEnough for today? We can continue anytime!\n\n\ud83d\udca1 <i>Quality answers matter more than quantity</i>",
+    "variables": ["question_count"],
+    "parse_mode": "HTML"
+  },
+
+  "fatigue_detected_medium": {
+    "template": "\u23f8\ufe0f <b>Would you like a break?</b>\n\n\ud83d\udcc8 Great progress: {{ question_count }} questions!\n\ud83d\udca1 How about a short pause?\n\n\ud83c\udf31 <i>Self-discovery is a marathon, not a sprint</i>",
+    "variables": ["question_count"],
+    "parse_mode": "HTML"
+  },
+
+  "session_encouragement": {
+    "template": "\u2728 <b>You're on a roll!</b>\n\n\ud83d\ude80 You are fully engaged in the self-discovery process\n\ud83d\udcca Completed: {{ question_count }} questions\n\nShall we keep exploring? \ud83e\udd17",
+    "variables": ["question_count"],
+    "parse_mode": "HTML"
+  },
+
+  "answer_received_instant": {
+    "template": "{{ quick_insight }}\n\n\u26a1 <i>Analyzing your response in more depth...</i>",
+    "variables": ["quick_insight"],
+    "parse_mode": "HTML"
+  },
+
+  "deep_analysis_ready": {
+    "template": "\ud83d\udd2e <b>Analysis Ready!</b>\n\n{{ main_insight }}\n\n\u2728 <i>Ready for the next question?</i>",
+    "variables": ["main_insight"],
+    "parse_mode": "HTML"
+  },
+
+  "flag_question_confirmation": {
+    "template": "\ud83d\udea7 <b>Flag this question for review?</b>\n\n\u2753 <i>{{ question_text }}</i>\n\n\ud83d\udd0d <b>Reason:</b> {{ flag_reason }}\n\nThis question will be excluded from the system until reviewed.",
+    "variables": ["question_text", "flag_reason"],
+    "parse_mode": "HTML"
+  },
+
+  "session_completed": {
+    "template": "\u2728 <b>Current onboarding session complete!</b>\n\n\ud83d\udcca You answered <b>{{ questions_answered }}</b> questions.\n\n\ud83d\udca1 <b>What's next?</b>\nYou can continue with deeper self-discovery or start chatting with your AI coach.\n\n\ud83c\udf31 <i>Quality answers matter more than quantity \u2014 go at your own pace!</i>",
+    "variables": ["questions_answered"],
+    "parse_mode": "HTML"
+  }
+}

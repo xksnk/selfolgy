@@ -1,23 +1,40 @@
 """
 Analysis Templates - Легко редактируемые AI промпты
 
-🔧 ЛЕГКО МЕНЯТЬ: Все промпты в одном месте
-🎨 АДАПТИВНОСТЬ: Разные промпты для разных моделей
-📚 ВЕРСИОНИРОВАНИЕ: A/B тесты и эволюция промптов
+Центральный реестр всех AI промптов для анализа ответов.
+Базовые промпты (Claude) хранятся здесь, расширенные -- в analysis_templates_extended.py.
+
+Категории:
+- CLAUDE_PROMPTS: Глубокий психологический анализ (Claude)
+- GPT4O_PROMPTS: Стандартный и эмоциональный анализ (GPT-4o)
+- MINI_PROMPTS: Быстрая классификация и детекция усталости (GPT-4o-mini)
+- DEPTH_PROMPTS: Промпты по глубине вовлеченности пользователя
+- SPECIAL_PROMPTS: Кризис, прорыв, сопротивление
 """
 
+import logging
 from typing import Dict, Any, List
+
 from .analysis_config import AnalysisConfig
+from .analysis_templates_extended import (
+    GPT4O_PROMPTS,
+    MINI_PROMPTS,
+    DEPTH_PROMPTS,
+    SPECIAL_PROMPTS,
+)
+
+logger = logging.getLogger(__name__)
+
 
 class AnalysisTemplates:
     """Центральное хранилище всех AI промптов"""
-    
+
     # === ВЕРСИОНИРОВАНИЕ ===
     TEMPLATE_VERSION = "2.0.0"
     LAST_UPDATED = "2025-09-09"
-    
+
     # === БАЗОВЫЕ ПРОМПТЫ ===
-    
+
     BASE_CONTEXT = """
 Ты опытный психолог-аналитик, специализирующийся на глубинной работе с личностью.
 
@@ -34,7 +51,7 @@ class AnalysisTemplates:
 """
 
     # === ПРОМПТЫ ДЛЯ CLAUDE ===
-    
+
     CLAUDE_PROMPTS = {
         "complex_psychological_analysis": """
 {base_context}
@@ -44,7 +61,7 @@ class AnalysisTemplates:
 ВОПРОС (с полными метаданными):
 - Текст: {question_text}
 - Домен: {domain} ({domain_description})
-- Глубина: {depth_level} 
+- Глубина: {depth_level}
 - Энергия: {energy_dynamic}
 - Сложность: {complexity}/5
 - Эмоциональный вес: {emotional_weight}/5
@@ -81,11 +98,11 @@ class AnalysisTemplates:
 {{
     "analysis_version": "2.0",
     "timestamp": "{current_timestamp}",
-    
+
     "core_analysis": {{
         "emotional_state": {{
             "primary": "confident",
-            "secondary": "reflective", 
+            "secondary": "reflective",
             "valence": 0.7,
             "arousal": 0.3,
             "nuances": ["thoughtful", "slightly_guarded"]
@@ -98,7 +115,7 @@ class AnalysisTemplates:
             "growth_edge": "Ключевая зона роста"
         }}
     }},
-    
+
     "traits": {{
         "big_five": {{
             "openness": 0.75,
@@ -118,7 +135,7 @@ class AnalysisTemplates:
             }}
         }}
     }},
-    
+
     "meta_assessment": {{
         "answer_authenticity": 0.85,
         "depth_of_reflection": 0.90,
@@ -126,7 +143,7 @@ class AnalysisTemplates:
         "insight_readiness": 0.80,
         "fatigue_indicators": 0.20
     }},
-    
+
     "recommendations": {{
         "next_domain_preference": "RELATIONSHIPS",
         "complexity_adjustment": 0,
@@ -180,335 +197,94 @@ class AnalysisTemplates:
 ДЕЛИКАТНО и БЕЗОПАСНО. Теневая работа требует особой осторожности.
 """
     }
-    
-    # === ПРОМПТЫ ДЛЯ GPT-4O ===
-    
-    GPT4O_PROMPTS = {
-        "standard_analysis": """
-{base_context}
 
-ЗАДАЧА: Проанализируй ответ пользователя структурированно и эмпатично.
+    # Расширенные шаблоны из отдельного модуля
+    GPT4O_PROMPTS = GPT4O_PROMPTS
+    MINI_PROMPTS = MINI_PROMPTS
+    DEPTH_PROMPTS = DEPTH_PROMPTS
+    SPECIAL_PROMPTS = SPECIAL_PROMPTS
 
-ВОПРОС: {question_text}
-МЕТАДАННЫЕ: Домен={domain}, Глубина={depth_level}, Энергия={energy_dynamic}
-
-ОТВЕТ ПОЛЬЗОВАТЕЛЯ: "{user_answer}"
-
-ВЫПОЛНИ АНАЛИЗ ПО ШАГАМ:
-
-1. **Эмоциональный тон**: Определи основную эмоцию и её нюансы
-2. **Big Five оценка**: Оцени каждую черту на основе содержания и стиля ответа  
-3. **Доменные маркеры**: Найди специфичные для домена {domain} паттерны
-4. **Уровень вовлеченности**: Оцени энергию и усталость по ответу
-5. **Ключевые инсайты**: Сформулируй 2-3 главных понимания о человеке
-
-ОТВЕЧАЙ JSON:
-```json
-{{
-    "analysis_version": "2.0",
-    
-    "emotional_state": {{
-        "primary": "конкретная эмоция",
-        "valence": 0.7,
-        "arousal": 0.3
-    }},
-    
-    "traits": {{
-        "big_five": {{
-            "openness": 0.00,
-            "conscientiousness": 0.00, 
-            "extraversion": 0.00,
-            "agreeableness": 0.00,
-            "neuroticism": 0.00
-        }},
-        "domain_traits": {{
-            // Специфичные для {domain}
-        }}
-    }},
-    
-    "insights": "2-3 ключевых понимания о человеке",
-    "fatigue_level": 0.00,
-    "authenticity_level": 0.00,
-    
-    "recommendations": {{
-        "next_domain": "предложение домена",
-        "complexity": "maintain/increase/decrease",
-        "energy_note": "состояние для следующего вопроса"
-    }}
-}}
-```
-
-БУДЬ ТЁПЛЫМ И ПОНИМАЮЩИМ другом-психологом.
-""",
-
-        "emotional_analysis": """
-{base_context}
-
-СПЕЦИАЛИЗАЦИЯ: Глубокий эмоциональный анализ.
-
-ВОПРОС: {question_text}
-ОТВЕТ: "{user_answer}"
-
-АНАЛИЗИРУЙ ЭМОЦИОНАЛЬНЫЙ СЛОЙ:
-
-1. **Спектр эмоций**: Не только основная эмоция, но и весь спектр
-2. **Эмоциональная регуляция**: Как человек справляется с чувствами?
-3. **Эмоциональная грамотность**: Умеет ли различать и называть эмоции?
-4. **Паттерны переживания**: Есть ли характерные способы проживания?
-
-JSON ответ с фокусом на эмоциональный интеллект.
-"""
-    }
-    
-    # === ПРОМПТЫ ДЛЯ GPT-4O-MINI ===
-    
-    MINI_PROMPTS = {
-        "quick_classification": """
-Быстро определи основное из ответа:
-
-ОТВЕТ: "{user_answer}"
-
-КЛАССИФИЦИРУЙ ПО ПУНКТАМ:
-☐ Эмоция: радость/грусть/страх/гнев/нейтрал
-☐ Openness: низкая(<0.4)/средняя(0.4-0.7)/высокая(>0.7)  
-☐ Энергия: низкая/средняя/высокая
-☐ Усталость: да/нет
-☐ Качество ответа: поверхностный/средний/глубокий
-
-JSON:
-```json
-{{
-    "emotional_state": "конкретная эмоция",
-    "openness_level": 0.0,
-    "energy_level": 0.0,
-    "fatigue_detected": false,
-    "answer_quality": "medium",
-    "processing_time": "quick"
-}}
-```
-""",
-
-        "fatigue_detection": """
-ОПРЕДЕЛИ УСТАЛОСТЬ пользователя:
-
-ОТВЕТ: "{user_answer}"
-КОНТЕКСТ: Вопрос #{question_number}, время {time_of_day}
-
-ПРИЗНАКИ УСТАЛОСТИ:
-- Короткие ответы (< 20 символов)
-- Простые формулировки
-- Низкая эмоциональная вовлеченность
-- Повторяющиеся фразы
-
-JSON:
-```json
-{{
-    "fatigue_level": 0.0,
-    "should_pause": false,
-    "energy_state": "low/medium/high"
-}}
-```
-"""
-    }
-    
-    # === ПРОМПТЫ ПО ГЛУБИНЕ ===
-    
-    DEPTH_PROMPTS = {
-        "surface": """
-{base_context}
-
-ЛЕГКИЙ АНАЛИЗ для начинающего пользователя:
-
-ВОПРОС: {question_text}  
-ОТВЕТ: "{user_answer}"
-
-МЯГКО ПРОАНАЛИЗИРУЙ:
-- Основная эмоция (поддерживающе)
-- 2-3 сильные стороны которые видны
-- Простое понимание о человеке
-
-ТОН: Мягкий, принимающий, поддерживающий.
-ДЛИНА: 100-150 слов максимум.
-
-JSON с краткими инсайтами и поддержкой.
-""",
-
-        "flowing": """  
-{base_context}
-
-СРЕДНИЙ АНАЛИЗ для развивающегося пользователя:
-
-ВОПРОС: {question_text}
-ОТВЕТ: "{user_answer}"
-
-ГЛУБЖЕ ПРОАНАЛИЗИРУЙ:
-- Эмоциональные паттерны и нюансы
-- Стиль мышления и принятия решений  
-- Связи с предыдущими ответами
-- Зоны роста и развития
-- Big Five черты с примерами
-
-ТОН: Аналитический, но поддерживающий.
-ДЛИНА: 200-300 слов.
-
-JSON с инсайтами и паттернами.
-""",
-
-        "deep_dive": """
-{base_context}
-
-ГЛУБИННЫЙ АНАЛИЗ для готового к трансформации:
-
-ВОПРОС: {question_text}
-ОТВЕТ: "{user_answer}"
-ИСТОРИЯ: {previous_insights}
-
-ПРОВЕДИ ТРАНСФОРМАЦИОННЫЙ АНАЛИЗ:
-
-1. **Эволюция личности**: Как изменился с первых ответов?
-2. **Паттерны и тени**: Какие бессознательные паттерны проявляются?  
-3. **Защитные механизмы**: Как человек защищается от уязвимости?
-4. **Потенциал роста**: Какие качества готовы развиваться?
-5. **Интеграция**: Как объединить противоречивые аспекты?
-
-ТОН: Глубокий, мудрый, трансформирующий.
-ДЛИНА: 400-600 слов.
-
-JSON с полным психологическим портретом и путем роста.
-"""
-    }
-    
-    # === СПЕЦИАЛЬНЫЕ СИТУАЦИИ ===
-    
-    SPECIAL_PROMPTS = {
-        "crisis_support": """
-КРИЗИСНАЯ СИТУАЦИЯ ОБНАРУЖЕНА.
-
-ОТВЕТ содержит признаки эмоционального кризиса: "{user_answer}"
-
-ЗАДАЧА:
-1. Оцени уровень риска (low/medium/high)
-2. Предложи немедленную поддержку
-3. Определи нужна ли эскалация к специалисту
-
-ПРИНЦИПЫ:
-- Максимальная поддержка и принятие
-- НЕ давай советов, только поддерживай
-- Подчеркни ценность человека
-- При высоком риске - рекомендуй профессиональную помощь
-
-JSON с кризисной поддержкой.
-""",
-
-        "breakthrough_moment": """
-МОМЕНТ ПРОРЫВА ОБНАРУЖЕН!
-
-ОТВЕТ с признаками breakthrough: "{user_answer}"
-
-АНАЛИЗИРУЙ ТРАНСФОРМАЦИЮ:
-1. **Что ломается**: Старые убеждения/паттерны
-2. **Что рождается**: Новые понимания/качества
-3. **Энергия изменения**: Движущая сила
-4. **Поддержка интеграции**: Как закрепить прорыв
-
-JSON с фокусом на трансформацию и поддержку изменений.
-""",
-
-        "resistance_analysis": """
-СОПРОТИВЛЕНИЕ ОБНАРУЖЕНО.
-
-ОТВЕТ с признаками resistance: "{user_answer}"
-
-ДЕЛИКАТНО ПРОАНАЛИЗИРУЙ:
-- Что защищает сопротивление?
-- Какая потребность стоит за защитой?
-- Как мягко работать с сопротивлением?
-
-ПРИНЦИП: Сопротивление - это защита, а не препятствие.
-"""
-    }
-    
     # === СЛУЖЕБНЫЕ МЕТОДЫ ===
-    
+
     @classmethod
     def get_prompt_for_model(cls, model: str, analysis_type: str, context: Dict[str, Any]) -> str:
         """
         Получить подходящий промпт для модели и ситуации
-        
+
         Args:
             model: claude-3.5-sonnet, gpt-4o, gpt-4o-mini
             analysis_type: standard, emotional, breakthrough, etc
             context: Контекст вопроса и пользователя
-            
+
         Returns:
             Готовый промпт с подстановкой переменных
         """
-        
+
         # Выбираем базовый промпт
         if model == "claude-3.5-sonnet":
             if analysis_type == "breakthrough":
                 template = cls.CLAUDE_PROMPTS["breakthrough_analysis"]
             elif analysis_type == "shadow":
-                template = cls.CLAUDE_PROMPTS["shadow_work_analysis"] 
+                template = cls.CLAUDE_PROMPTS["shadow_work_analysis"]
             else:
                 template = cls.CLAUDE_PROMPTS["complex_psychological_analysis"]
-                
+
         elif model == "gpt-4o":
             if analysis_type == "emotional":
                 template = cls.GPT4O_PROMPTS["emotional_analysis"]
             else:
                 template = cls.GPT4O_PROMPTS["standard_analysis"]
-                
+
         elif model == "gpt-4o-mini":
             if analysis_type == "fatigue":
                 template = cls.MINI_PROMPTS["fatigue_detection"]
             else:
                 template = cls.MINI_PROMPTS["quick_classification"]
-        
-        # Специальные ситуации
+
+        # Специальные ситуации перезаписывают шаблон
         if context.get("is_crisis"):
             template = cls.SPECIAL_PROMPTS["crisis_support"]
         elif context.get("shows_resistance"):
             template = cls.SPECIAL_PROMPTS["resistance_analysis"]
-        
+
         # Подставляем переменные
         return template.format(
             base_context=cls.BASE_CONTEXT,
             current_timestamp=context.get("timestamp", ""),
             **context
         )
-    
+
     @classmethod
     def get_depth_prompt(cls, depth_level: str, context: Dict[str, Any]) -> str:
         """Получить промпт по уровню глубины"""
-        
+
         template = cls.DEPTH_PROMPTS.get(depth_level, cls.DEPTH_PROMPTS["flowing"])
-        
+
         return template.format(
             base_context=cls.BASE_CONTEXT,
             **context
         )
-    
+
     @classmethod
     def validate_response(cls, ai_response: str, expected_fields: List[str]) -> bool:
         """Валидация ответа AI"""
-        
+
         try:
             import json
             parsed = json.loads(ai_response)
-            
+
             # Проверяем обязательные поля
             for field in expected_fields:
                 if field not in parsed:
                     return False
-                    
+
             # Проверяем Big Five в диапазоне 0-1
             if "traits" in parsed and "big_five" in parsed["traits"]:
                 for trait_name, value in parsed["traits"]["big_five"].items():
                     if not (0.0 <= value <= 1.0):
                         return False
-            
+
             return True
-            
+
         except (json.JSONDecodeError, KeyError, TypeError):
             return False

@@ -10,6 +10,16 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _get_trait(big_five: dict, trait: str, default: float = 0.5) -> float:
+    """Извлечь float из Big Five (поддержка dict и float форматов)"""
+    val = big_five.get(trait, default)
+    if isinstance(val, dict):
+        return float(val.get("score", default))
+    if isinstance(val, (int, float)):
+        return float(val)
+    return default
+
+
 class AdaptiveCommunicationStyle:
     """
     Определяет оптимальный стиль коммуникации для каждого пользователя
@@ -51,7 +61,7 @@ class AdaptiveCommunicationStyle:
         # === АДАПТАЦИЯ ПОД BIG FIVE ===
 
         # Openness
-        openness = big_five.get('openness', 0.5)
+        openness = _get_trait(big_five, 'openness')
         if openness > 0.7:
             style["metaphor_usage"] = "frequent"
             style["example_style"] = "abstract"
@@ -62,27 +72,27 @@ class AdaptiveCommunicationStyle:
             style["depth_level"] = "medium"
 
         # Conscientiousness
-        conscientiousness = big_five.get('conscientiousness', 0.5)
+        conscientiousness = _get_trait(big_five, 'conscientiousness')
         if conscientiousness > 0.7:
             style["structure"] = "bullet_points"
             style["example_style"] = "practical"
             style["directiveness"] = 0.6
 
         # Extraversion
-        extraversion = big_five.get('extraversion', 0.5)
+        extraversion = _get_trait(big_five, 'extraversion')
         if extraversion > 0.7:
             style["emotional_tone"] = "energetic_inspiring"
         elif extraversion < 0.3:
             style["emotional_tone"] = "calm_reflective"
 
         # Agreeableness
-        agreeableness = big_five.get('agreeableness', 0.5)
+        agreeableness = _get_trait(big_five, 'agreeableness')
         if agreeableness > 0.7:
             style["emotional_tone"] = "warm_validating"
             style["directiveness"] = 0.3  # Более мягкий подход
 
         # Neuroticism
-        neuroticism = big_five.get('neuroticism', 0.5)
+        neuroticism = _get_trait(big_five, 'neuroticism')
         if neuroticism > 0.6:
             style["emotional_tone"] = "reassuring_stable"
             style["depth_level"] = "medium"  # Не перегружаем

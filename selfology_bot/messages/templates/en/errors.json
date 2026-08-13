@@ -1,0 +1,110 @@
+{
+  "unknown_command": {
+    "template": "\ud83e\udd14 <b>Unknown Command</b>\n\nI don't recognize this command: <code>{{ command }}</code>\n\n\ud83d\udca1 <b>Available commands:</b>\n/start \u2014 Main menu\n/help \u2014 Help\n/chat \u2014 Quick chat\n/profile \u2014 My profile\n/settings \u2014 Settings\n\nOr use the menu buttons below.",
+    "variables": ["command"],
+    "parse_mode": "HTML"
+  },
+
+  "technical_error": {
+    "template": "\u26a0\ufe0f <b>Technical Error</b>\n\nSorry, a technical error has occurred. Our team has been notified.\n\n\ud83d\udd04 <b>What you can do:</b>\n\u2022 Try again in a few minutes\n\u2022 Restart the bot with /start\n\u2022 Contact support: @selfology_support\n\n<b>Error code:</b> <code>{{ error_code }}</code>\n<b>Time:</b> {{ timestamp }}",
+    "variables": ["error_code", "timestamp"],
+    "parse_mode": "HTML"
+  },
+
+  "ai_unavailable": {
+    "template": "\ud83e\udd16 <b>AI Temporarily Unavailable</b>\n\nAI services are currently unavailable due to maintenance.\n\n\u23f0 <b>Estimated recovery time:</b>\n{{ estimated_recovery }}\n\n\ud83d\udca1 <b>In the meantime, you can:</b>\n\u2022 View your profile\n\u2022 Review past assessment results\n\u2022 Adjust notification settings\n\u2022 Export your data\n\nWe will notify you when everything is back up!",
+    "variables": ["estimated_recovery"],
+    "parse_mode": "HTML"
+  },
+
+  "rate_limit": {
+    "template": "\u23f3 <b>Too Many Requests</b>\n\nYou are sending messages too quickly. Let's slow down a bit!\n\n\ud83d\udea6 <b>Limits:</b>\n\u2022 Maximum {{ max_messages }} messages per minute\n\u2022 Try again in {{ retry_after }} seconds\n\n\ud83d\udca1 <b>This is in place to ensure:</b>\n\u2022 Quality processing of each request\n\u2022 System stability\n\u2022 A better experience for you\n\nThank you for your patience! \ud83d\ude4f",
+    "variables": ["max_messages", "retry_after"],
+    "parse_mode": "HTML"
+  },
+
+  "access_denied": {
+    "template": "\ud83d\udeab <b>Access Restricted</b>\n\n{{ access_reason }}\n\n\ud83d\udd10 <b>Possible reasons:</b>\n\u2022 Data processing consent not given\n\u2022 Feature available on Premium only\n\u2022 Onboarding not yet completed\n\u2022 Temporary account suspension\n\n\ud83d\udca1 <b>What to do:</b>\n\u2022 Check your settings in /settings\n\u2022 Upgrade your plan\n\u2022 Contact support\n\n{{ action_suggestion }}",
+    "variables": ["access_reason", "action_suggestion"],
+    "parse_mode": "HTML"
+  },
+
+  "database_error": {
+    "template": "\ud83d\udcbe <b>Database Error</b>\n\nUnable to save or load your data.\n\n\ud83d\udd04 <b>Try the following:</b>\n\u2022 Repeat the action in a minute\n\u2022 Restart the bot with /start\n\u2022 Check your internet connection\n\nIf the issue persists, contact us: @selfology_support\n\n<i>Your data is safe \u2014 this is a temporary technical issue.</i>",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "validation_error": {
+    "template": "\u274c <b>Validation Error</b>\n\n{{ validation_message }}\n\n\u2705 <b>Requirements:</b>\n{{ validation_requirements }}\n\n\ud83d\udca1 <b>Example of correct format:</b>\n{{ example_format }}",
+    "variables": ["validation_message", "validation_requirements", "example_format"],
+    "parse_mode": "HTML"
+  },
+
+  "maintenance": {
+    "template": "\ud83d\udd27 <b>Scheduled Maintenance</b>\n\nPlanned maintenance is currently in progress.\n\n\u23f0 <b>Maintenance window:</b>\n{{ maintenance_period }}\n\n\ud83d\udd04 <b>What's being updated:</b>\n{{ updates_description }}\n\n\ud83d\udcf1 <b>After the update:</b>\n\u2022 Improved performance\n\u2022 New features\n\u2022 Bug fixes\n\n<i>Thank you for your patience! We'll be back even better soon.</i>",
+    "variables": ["maintenance_period", "updates_description"],
+    "parse_mode": "HTML"
+  },
+
+  "network_error": {
+    "template": "\ud83c\udf10 <b>Network Issue</b>\n\nUnable to reach Selfology servers.\n\n\ud83d\udd0d <b>Please check:</b>\n\u2022 Your internet connection\n\u2022 Whether Telegram is blocked in your region\n\u2022 Try using a VPN (if needed)\n\n\ud83d\udd04 <b>If that doesn't help:</b>\n\u2022 Wait 5\u201310 minutes\n\u2022 Restart the Telegram app\n\u2022 Try from another device\n\nThink the issue is on our end? Contact us: @selfology_support",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "keyboards": {
+    "error_actions": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udd04 Retry", "callback_data": "retry_action"},
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ],
+        [
+          {"text": "\ud83c\udd98 Support", "url": "https://t.me/selfology_support"}
+        ]
+      ]
+    },
+
+    "technical_error": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udd04 Restart", "callback_data": "restart_bot"},
+          {"text": "\u23f0 Try Later", "callback_data": "main_menu"}
+        ],
+        [
+          {"text": "\ud83d\udcde Contact Support", "url": "https://t.me/selfology_support"}
+        ]
+      ]
+    },
+
+    "rate_limit": {
+      "buttons": [
+        [
+          {"text": "\u23f3 Wait", "callback_data": "wait_rate_limit"},
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ]
+      ]
+    },
+
+    "access_denied": {
+      "buttons": [
+        [
+          {"text": "\ud83c\udd98 Support", "url": "https://t.me/selfology_support"}
+        ],
+        [
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ]
+      ]
+    },
+
+    "maintenance": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udcca Server Status", "url": "https://status.selfology.me"},
+          {"text": "\ud83d\udce2 News", "url": "https://t.me/selfology_news"}
+        ]
+      ]
+    }
+  }
+}

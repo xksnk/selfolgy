@@ -11,7 +11,7 @@ from pathlib import Path
 from collections import Counter
 
 # Пути
-DATA_DIR = Path("/home/ksnk/n8n-enterprise/projects/selfology/intelligent_question_core/data")
+DATA_DIR = Path("/home/ksnk/platforms/selfology-bot/intelligent_question_core/data")
 BLOCKS_DIR = DATA_DIR / "generated_blocks"
 ENHANCED_FILE = DATA_DIR / "selfology_intelligent_core_enhanced.json"
 OUTPUT_FILE = DATA_DIR / "selfology_intelligent_core_complete.json"

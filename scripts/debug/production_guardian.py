@@ -3,6 +3,7 @@
 Production monitoring, alerting, and system health management.
 """
 
+import os
 import asyncio
 import json
 import time
@@ -294,7 +295,7 @@ class ProductionGuardian:
                     host='localhost',
                     port=5432,
                     user='postgres',
-                    password='sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+                    password=os.getenv("DB_PASSWORD", ""),
                     database='postgres',
                     timeout=10
                 )
@@ -377,7 +378,7 @@ class ProductionGuardian:
                     host='localhost',
                     port=5432,
                     user='postgres',
-                    password='sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+                    password=os.getenv("DB_PASSWORD", ""),
                     database='postgres',
                     timeout=5
                 )

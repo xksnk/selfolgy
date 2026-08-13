@@ -3,6 +3,7 @@
 Comprehensive testing of cross-system integrations and dependencies.
 """
 
+import os
 import asyncio
 import aiohttp
 import json
@@ -79,7 +80,7 @@ class IntegrationTester:
                 host='localhost',
                 port=5432,
                 user='postgres',
-                password='sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+                password=os.getenv("DB_PASSWORD", ""),
                 database='postgres',
                 timeout=10
             )
@@ -97,7 +98,7 @@ class IntegrationTester:
                     host='localhost',
                     port=5432,
                     user='postgres',
-                    password='sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+                    password=os.getenv("DB_PASSWORD", ""),
                     database='selfology',
                     timeout=10
                 )

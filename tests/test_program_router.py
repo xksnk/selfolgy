@@ -10,6 +10,7 @@
 """
 
 import asyncio
+import os
 import pytest
 import asyncpg
 from pathlib import Path
@@ -27,11 +28,11 @@ from selfology_bot.services.onboarding.program_router import (
 
 # Настройки тестовой БД
 TEST_DB_CONFIG = {
-    'host': 'localhost',
-    'port': 5434,
-    'database': 'selfology',
-    'user': 'selfology_user',
-    'password': 'selfology_secure_2024'
+    'host': os.getenv('DB_HOST', 'localhost'),
+    'port': int(os.getenv('DB_PORT', '5434')),
+    'database': os.getenv('DB_NAME', 'selfology'),
+    'user': os.getenv('DB_USER', 'selfology_user'),
+    'password': os.getenv('DB_PASSWORD', ''),
 }
 
 TEST_USER_ID = 999999  # Тестовый пользователь

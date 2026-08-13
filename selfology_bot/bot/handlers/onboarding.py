@@ -11,13 +11,14 @@ import logging
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 
-from selfology_bot.bot.states import OnboardingStates
+from selfology_bot.bot.states import OnboardingStates, ChatStates
 from selfology_bot.messages.human_names import HumanNames
 
 logger = logging.getLogger(__name__)
 
-# Admin user ID для проверки доступа к debug функциям
-ADMIN_USER_ID = "98005572"
+# Загружаем из .env (значение берётся из контроллера)
+import os
+ADMIN_USER_ID = os.getenv("ADMIN_USER_ID", "")
 
 
 class OnboardingHandlersMixin:
@@ -41,7 +42,7 @@ class OnboardingHandlersMixin:
             target: Message или CallbackQuery объект для ответа
             is_edit: True если нужно edit_text, False если answer
         """
-        is_admin = str(telegram_id) == "98005572"
+        is_admin = str(telegram_id) == ADMIN_USER_ID
 
         # Человечные названия для debug (только админу)
         classification = question.get('classification', {})
@@ -186,7 +187,57 @@ class OnboardingHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error in cmd_onboarding for {telegram_id}: {e}")
-            await message.answer(f"❌ Ошибка: {e}", parse_mode='HTML')
+            await message.answer("Произошла ошибка. Попробуйте позже или напишите /start")
+
+    async def callback_start_onboarding(self, callback: CallbackQuery, state: FSMContext):
+        """Callback-обёртка для кнопки 'Знакомство' в главном меню"""
+        await callback.answer()
+
+        # ВАЖНО: callback.message.from_user = бот, НЕ пользователь!
+        telegram_id = str(callback.from_user.id)
+        current_state = await state.get_state()
+        logger.info(f"🧠 Onboarding via menu button by user {telegram_id}")
+
+        try:
+            if current_state == ChatStates.active:
+                switch_message = self.messages.get_message('context_switch_to_onboarding', 'ru', 'general')
+                await callback.message.answer(switch_message, parse_mode='HTML')
+
+            unfinished = await self.onboarding_orchestrator.get_unfinished_clusters(int(telegram_id))
+
+            if unfinished:
+                unfinished_text = "\n".join([
+                    f"• {c['cluster_name']} ({c['questions_answered']}/{c['total_questions']})"
+                    for c in unfinished[:3]
+                ])
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🔄 Закончить кластеры", callback_data="mode_finish")],
+                    [InlineKeyboardButton(text="🎯 Авто-подбор", callback_data="mode_auto")],
+                    [InlineKeyboardButton(text="📚 Выбрать программу", callback_data="mode_program")]
+                ])
+                await callback.message.edit_text(
+                    f"📋 <b>У вас есть незавершённые кластеры:</b>\n\n"
+                    f"{unfinished_text}\n\n"
+                    f"Закончить их или начать новое?",
+                    reply_markup=keyboard, parse_mode='HTML'
+                )
+            else:
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🎯 Авто-подбор", callback_data="mode_auto")],
+                    [InlineKeyboardButton(text="📚 Выбрать программу", callback_data="mode_program")]
+                ])
+                await callback.message.edit_text(
+                    "🧠 <b>Как вы хотите начать?</b>\n\n"
+                    "🎯 <b>Авто-подбор</b> — AI выберет вопросы для построения вашего профиля\n\n"
+                    "📚 <b>Программа</b> — выбрать одну из 29 программ",
+                    reply_markup=keyboard, parse_mode='HTML'
+                )
+
+            await state.set_state(OnboardingStates.choosing_mode)
+
+        except Exception as e:
+            logger.error(f"❌ Error in callback_start_onboarding for {telegram_id}: {e}")
+            await callback.message.answer("Произошла ошибка. Попробуйте позже или напишите /start")
 
     async def handle_onboarding_answer(self, message: Message, state: FSMContext):
         """Обработка ответа пользователя в процессе онбординга (v2 - кластерная система)"""
@@ -200,6 +251,10 @@ class OnboardingHandlersMixin:
         try:
             # Получаем сессию из orchestrator
             session = self.onboarding_orchestrator.get_current_session(int(telegram_id))
+
+            # Если сессии нет (рестарт бота) — пробуем восстановить из БД
+            if not session or not session.get('current_question'):
+                session = await self.onboarding_orchestrator.restore_session(int(telegram_id))
 
             if not session or not session.get('current_question'):
                 logger.error(f"❌ No active session for user {telegram_id}")
@@ -276,7 +331,7 @@ class OnboardingHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error processing answer from {telegram_id}: {e}")
-            await message.answer(f"❌ Ошибка: {e}", parse_mode='HTML')
+            await message.answer("Произошла ошибка. Попробуйте позже или напишите /start", parse_mode='HTML')
 
     async def callback_skip_question(self, callback: CallbackQuery, state: FSMContext):
         """Пропустить текущий вопрос"""
@@ -408,6 +463,11 @@ class OnboardingHandlersMixin:
             logger.error(f"❌ Error flagging question for admin {telegram_id}: {e}")
             await callback.answer("❌ Ошибка пометки вопроса")
 
+    async def callback_pause_onboarding(self, callback: CallbackQuery, state: FSMContext):
+        """Поставить онбординг на паузу (кнопка после завершения кластера)"""
+        # Делегируем в pause_cluster — логика одинаковая
+        await self.callback_pause_cluster(callback, state)
+
     async def callback_end_onboarding(self, callback: CallbackQuery, state: FSMContext):
         """Завершить процесс онбординга полностью"""
 
@@ -519,7 +579,7 @@ class OnboardingHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error starting auto mode for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_mode_program(self, callback: CallbackQuery, state: FSMContext):
         """Режим программ - показываем список доступных программ"""
@@ -566,7 +626,7 @@ class OnboardingHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error loading programs for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_select_program(self, callback: CallbackQuery, state: FSMContext):
         """Выбрана конкретная программа - начинаем её"""
@@ -609,7 +669,7 @@ class OnboardingHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error starting program {program_id} for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def handle_program_number_input(self, message: Message, state: FSMContext):
         """Обработка ввода номера программы"""
@@ -665,5 +725,5 @@ class OnboardingHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error starting program {program_id} for {telegram_id}: {e}")
-            await message.answer(f"❌ Ошибка: {e}")
+            await message.answer("Произошла ошибка. Попробуйте позже или напишите /start")
 

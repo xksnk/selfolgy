@@ -82,14 +82,25 @@ class ClusterRouter:
     def _load_data(self):
         """Загрузить данные из JSON файлов"""
 
-        # 1. Загружаем программы
+        # Пробуем unified_v3 (с per-question метаданными), fallback на programs_v2
+        unified_file = self.data_dir / "selfology_unified_v3.json"
         programs_file = self.data_dir / "selfology_programs_v2.json"
-        if not programs_file.exists():
-            raise FileNotFoundError(f"Programs file not found: {programs_file}")
 
-        with open(programs_file, 'r', encoding='utf-8') as f:
-            data = json.load(f)
+        question_index = {}
+        if unified_file.exists():
+            with open(unified_file, 'r', encoding='utf-8') as f:
+                unified_data = json.load(f)
+            question_index = unified_data.get('question_index', {})
+            data = unified_data  # programs внутри unified_v3
+            logger.info(f"📊 Loaded unified_v3: {len(question_index)} questions with per-question metadata")
+        elif programs_file.exists():
+            with open(programs_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            logger.warning("⚠️ unified_v3 not found, using programs_v2 (no per-question metadata)")
+        else:
+            raise FileNotFoundError(f"No data file found in {self.data_dir}")
 
+        # Загружаем программы
         for program in data.get('programs', []):
             program_id = program['id']
             self.programs[program_id] = {
@@ -100,8 +111,8 @@ class ClusterRouter:
 
             for block in program.get('blocks', []):
                 cluster_id = block['id']
+                block_meta = block.get('block_metadata', {})
 
-                # Сохраняем кластер
                 cluster_data = {
                     'id': cluster_id,
                     'name': block['name'],
@@ -110,20 +121,37 @@ class ClusterRouter:
                     'sequence': block.get('sequence', 0),
                     'program_id': program_id,
                     'program_name': program['name'],
-                    'metadata': block.get('block_metadata', {}),
+                    'metadata': block_meta,
                     'questions': []
                 }
 
-                # Метаданные блока для classification
-                block_meta = block.get('block_metadata', {})
-
-                # Сохраняем вопросы
                 for q in block.get('questions', []):
                     question_id = q['id']
-                    # Извлекаем значения из block_metadata
-                    complexity_range = block_meta.get('base_complexity_range', [1, 2])
-                    emotional_range = block_meta.get('base_emotional_weight_range', [1, 2])
-                    safety_min = block_meta.get('base_safety_minimum', 4)
+
+                    # Per-question metadata из unified_v3 (приоритет)
+                    qi = question_index.get(question_id, {})
+
+                    classification = qi.get('classification', {})
+                    psychology = qi.get('psychology', {})
+
+                    # Fallback на block_metadata если нет per-question данных
+                    if not classification:
+                        complexity_range = block_meta.get('base_complexity_range', [1, 2])
+                        emotional_range = block_meta.get('base_emotional_weight_range', [1, 2])
+                        safety_min = block_meta.get('base_safety_minimum', 4)
+                        classification = {
+                            'domain': self._infer_domain_from_program(program_id),
+                            'depth_level': block_meta.get('base_depth_range', ['SURFACE'])[0],
+                            'energy_dynamic': block_meta.get('base_energy_dynamic', 'NEUTRAL'),
+                            'journey_stage': block_meta.get('base_journey_stage', 'ENTRY')
+                        }
+                        psychology = {
+                            'complexity': (complexity_range[0] + complexity_range[-1]) / 2 if complexity_range else 1.5,
+                            'emotional_weight': (emotional_range[0] + emotional_range[-1]) / 2 if emotional_range else 1.5,
+                            'insight_potential': 3,
+                            'trust_requirement': 2,
+                            'safety_level': safety_min
+                        }
 
                     question_data = {
                         'id': question_id,
@@ -133,29 +161,18 @@ class ClusterRouter:
                         'format': q.get('format', 'both'),
                         'cluster_id': cluster_id,
                         'program_id': program_id,
-                        # classification для совместимости с answer_analyzer
-                        'classification': {
-                            'domain': self._infer_domain_from_program(program_id),
-                            'depth_level': block_meta.get('base_depth_range', ['SURFACE'])[0],
-                            'energy_dynamic': block_meta.get('base_energy_dynamic', 'NEUTRAL'),
-                            'journey_stage': block_meta.get('base_journey_stage', 'ENTRY')
-                        },
-                        # psychology для совместимости с answer_analyzer
-                        'psychology': {
-                            'complexity': (complexity_range[0] + complexity_range[-1]) / 2 if complexity_range else 1.5,
-                            'emotional_weight': (emotional_range[0] + emotional_range[-1]) / 2 if emotional_range else 1.5,
-                            'insight_potential': 3,  # Средний потенциал
-                            'trust_requirement': 2,  # Низкое требование доверия для ENTRY
-                            'safety_level': safety_min
-                        },
+                        'classification': classification,
+                        'psychology': psychology,
+                        'processing_hints': qi.get('processing_hints', {}),
+                        'metadata_source': qi.get('metadata_source', 'block_inferred'),
+                        'core_id': qi.get('core_id'),
+                        'connections': qi.get('connections', []),
                         'block_metadata': block_meta
                     }
                     self.questions[question_id] = question_data
                     cluster_data['questions'].append(question_data)
 
-                # Сортируем вопросы по позиции
                 cluster_data['questions'].sort(key=lambda x: x['position_in_block'])
-
                 self.clusters[cluster_id] = cluster_data
                 self.programs[program_id]['blocks'].append(cluster_id)
 

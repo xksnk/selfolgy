@@ -72,7 +72,7 @@
       "buttons": [
         [{"text": "🔄 Пересмотреть решение", "callback_data": "gdpr_reconsider"}],
         [{"text": "🔒 Узнать о защите данных", "callback_data": "privacy_info"}],
-        [{"text": "⚙️ Настройки", "callback_data": "settings"}]
+        [{"text": "🏠 Главное меню", "callback_data": "main_menu"}]
       ]
     },
     

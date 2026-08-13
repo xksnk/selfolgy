@@ -2,6 +2,7 @@
 Повторная обработка ответа 14 с полной векторизацией
 """
 
+import os
 import asyncio
 import sys
 from pathlib import Path
@@ -32,7 +33,7 @@ async def reprocess_answer_14():
         host="localhost",
         port=5432,
         user="n8n",
-        password="sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=",
+        password=os.getenv("DB_PASSWORD", ""),
         database="n8n"
     )
     await db_service.initialize()

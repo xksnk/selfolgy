@@ -1,0 +1,6 @@
+\xpginauxfiletrue 
+\selectlanguage *{spanish}
+\contentsline {chapter}{Parte I: Primeros pasos}{5}{}%
+\contentsline {chapter}{Parte II: Exploracion}{38}{}%
+\contentsline {chapter}{Parte III: Trabajo profundo}{160}{}%
+\xpginauxfilefalse 

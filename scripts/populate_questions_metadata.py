@@ -6,6 +6,7 @@
 selfology.questions_metadata для управления флагами и админскими функциями.
 """
 
+import os
 import asyncio
 import json
 import sys
@@ -21,7 +22,7 @@ from selfology_bot.database import DatabaseService
 DB_HOST = "localhost"
 DB_PORT = 5432
 DB_USER = "n8n"
-DB_PASSWORD = "sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU="
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = "n8n"
 DB_SCHEMA = "selfology"
 

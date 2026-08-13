@@ -4,6 +4,7 @@ Database setup script for Selfology bot.
 Creates necessary tables in the existing n8n PostgreSQL database.
 """
 
+import os
 import asyncio
 import asyncpg
 import sys
@@ -18,7 +19,7 @@ DB_CONFIG = {
     "host": "localhost",  # Will be n8n-postgres in container
     "port": 5432,
     "user": "n8n",
-    "password": "sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=",
+    "password": os.getenv("DB_PASSWORD", ""),
     "database": "n8n"
 }
 

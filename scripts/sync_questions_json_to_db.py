@@ -10,6 +10,7 @@ Usage:
     python scripts/sync_questions_json_to_db.py --update    # Обновить существующие
 """
 
+import os
 import asyncio
 import json
 import logging
@@ -372,7 +373,7 @@ async def main():
         'host': 'localhost',
         'port': 5432,
         'user': 'postgres',
-        'password': 'sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=',
+        'password': os.getenv("DB_PASSWORD", ""),
         'database': 'n8n'
     }
 

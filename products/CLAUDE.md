@@ -7,113 +7,120 @@
 **Источник данных:** `intelligent_question_core/data/selfology_master.json`
 - 29 программ
 - 190 кластеров (blocks)
-- 657 вопросов
-- 369 с метаданными (depth, domain, safety)
-- 315 с улучшенными AI-формулировками
+- 650 вопросов
+- 3 языка: RU, EN, ES
 
 ---
 
-## Архитектура данных
+## Текущее состояние (Декабрь 2025)
 
-### Single Source of Truth
+### Phase 1: MVP ✅ DONE
+- [x] 6 PDF книг (2 книги × 3 языка)
+- [x] 6 Notion шаблонов (650 вопросов каждый)
+- [x] Copyright protection (© 2020-2025 ksnk / Selfology.me)
+- [x] Watermark скрипт для персонализации
+- [x] Terms of Use (RU + EN)
+- [x] Pricing Strategy
 
+### Phase 2: Distribution (IN PROGRESS)
+- [x] Lemon Squeezy Store (Global) — настройка магазина
+- [x] Обложки продуктов (AI генерация через ghost-media)
+- [ ] Landing Page selfology.me
+- [ ] Boosty (Russia)
+- [ ] Launch Campaign
+
+---
+
+## Защита авторских прав
+
+### Copyright
 ```
-selfology_master.json (v3.0)
-├── Структура: программы → кластеры → вопросы
-├── Метаданные из core базы (369 вопросов)
-├── AI-улучшенные формулировки (315 вопросов)
-└── Понятные описания кластеров (170 шт)
-```
-
-### API
-
-```python
-# Новый API (рекомендуется)
-from intelligent_question_core.api.master_api import SelfologyMasterAPI
-api = SelfologyMasterAPI()
-
-# Программы и кластеры
-programs = api.get_programs()  # ['Подумать о жизни', ...]
-clusters = api.get_program_clusters('Подумать о жизни')
-
-# Поиск вопросов
-safe = api.get_safe_entry_questions()  # Foundation + safety >= 4
-deep = api.get_deep_questions()        # Integration или SHADOW/CORE
-
-# Рекомендация модели
-rec = api.get_processing_recommendation('q_xxx')
-# → {'recommended_model': 'gpt-4o', 'reasoning': '...'}
+© 2020-2025 ksnk / Selfology.me
+All Rights Reserved
 ```
 
-### Скрипты обработки данных
+### Структура защиты в PDF
+1. **Copyright page** (стр. 2) — юр. инфо + поле для email покупателя
+2. **Footer** — "Selfology" на каждой странице
+3. **Watermark** — email покупателя (visible + metadata)
+
+### Watermark скрипт
 
 ```bash
-# Мёрдж баз (v2 + core) через Claude
-python products/book/scripts/merge_databases.py
+# Активировать venv
+source /home/ksnk/microservices/critical/selfology-bot/venv/bin/activate
 
-# Переформулировка описаний кластеров
-python products/book/scripts/rewrite_descriptions.py --apply
-
-# Применение всех изменений → master.json
-python products/book/scripts/apply_all_changes.py
+# Добавить watermark
+cd products/book/scripts
+python add_watermark.py ../exports/ru/selfology-book1.pdf output.pdf --email "buyer@mail.ru"
 ```
 
+**Что добавляет:**
+- Email на copyright page (заполняет поле "Персональная копия")
+- Footer: `Licensed to: buyer@mail.ru` на каждой странице
+- Metadata: скрытый `/LicensedTo: buyer@mail.ru`
+
+**Зависимости:** PyPDF2, reportlab (установлены в venv)
+
 ---
 
-## Текущий продукт: Две книги PDF
+## Ценообразование
 
-### Книга 1: "29 программ самопознания" (тематический подход)
-- Пользователь приходит с конкретной болью (отношения, карьера, страхи)
-- Открывает оглавление → находит тему → проходит кластеры
-- Структура: Программа → Кластеры (от лёгких к глубоким) → Вопросы
+**Документ:** `products/docs/PRICING_STRATEGY.md`
 
-### Книга 2: "Путь в глубину" (прогрессивный подход)
-- Пользователь хочет исследовать себя без конкретного фокуса
-- Постепенное погружение: Часть 1 (легко) → Часть 2 (глубже) → Часть 3 (самое глубокое)
-- Темы ЧЕРЕДУЮТСЯ внутри каждого уровня для разнообразия
+| Продукт | USD | RUB | Платформа |
+|---------|-----|-----|-----------|
+| Single Book | $37 | 2,490₽ | Gumroad / Boosty |
+| Bundle (оба) | $67 | 3,990₽ | Gumroad / Boosty |
 
-### Метаданные кластера
-| Поле | Пример | Использование |
-|------|--------|---------------|
-| name | "Люди рядом" | Заголовок кластера |
-| description | "кто влияет на меня" | Понятный подзаголовок |
-| type | Foundation/Exploration/Integration | Уровень глубины |
-| time | 5-10 / 10-20 / 15-30 мин | Планирование |
+**Ключевое:**
+- Россия: Gumroad НЕ работает → Boosty / Lava.top
+- Позиционирование: "цифровая самотерапия", не "Notion шаблон"
+- Не продавать "650 вопросов" → продавать "15-минутную привычку"
+
+---
+
+## Книги PDF
+
+### Книга 1: "29 программ самопознания"
+- Тематический подход (по программам)
+- ~228 страниц (RU)
+- Пользователь выбирает тему → проходит кластеры
+
+### Книга 2: "Путь в глубину"
+- Прогрессивный подход (по уровням)
+- ~202 страницы (RU)
+- Foundation → Exploration → Integration
 
 ### Языки
-- RU (основной)
-- EN (перевод)
-- ES (перевод)
+| Язык | Book 1 | Book 2 |
+|------|--------|--------|
+| RU | ✅ | ✅ |
+| EN | ✅ | ✅ |
+| ES | ✅ | ✅ |
 
 ---
 
-## Текущее состояние
-
-### Что сделано
-- [x] Структура папок `products/book/latex/`
-- [x] LaTeX стиль `selfology-book.sty`
-- [x] Генератор Book 1: `generate_book1.py`
-- [x] Генератор Book 2: `generate_book2.py`
-- [x] **Book 1 PDF готов**: 236 страниц, 29 программ, 190 кластеров
-- [x] **Book 2 PDF готов**: кластеры по глубине (Foundation → Exploration → Integration)
-- [x] Экранирование LaTeX символов
-- [x] Удаление emoji из исходников
-- [x] Визуальная дифференциация глубины (questionF/E/I)
-- [x] **Unified master база** с AI-улучшениями
-- [x] **Master API** для программного доступа
-- [x] **170 описаний кластеров** переписаны понятным языком
-
-### Команды генерации
+## Команды генерации
 
 ```bash
 cd /home/ksnk/microservices/critical/selfology-bot/products/book/latex
 
-# Book 1: По программам
-python3 generate_book1.py && xelatex selfology-book1.tex
+# Генерация + компиляция (RU)
+python3 generate_book1.py --lang ru && xelatex selfology-book1.tex && xelatex selfology-book1.tex
+python3 generate_book2.py --lang ru && xelatex selfology-book2.tex && xelatex selfology-book2.tex
 
-# Book 2: По глубине
-python3 generate_book2.py && xelatex selfology-book2.tex
+# Другие языки
+python3 generate_book1.py --lang en && xelatex selfology-book1-en.tex && xelatex selfology-book1-en.tex
+python3 generate_book1.py --lang es && xelatex selfology-book1-es.tex && xelatex selfology-book1-es.tex
+
+# Копирование в exports
+cp selfology-book*.pdf ../exports/ru/    # для RU
+cp selfology-book*-en.pdf ../exports/en/  # для EN
+cp selfology-book*-es.pdf ../exports/es/  # для ES
 ```
+
+**Важно:** xelatex запускать дважды для корректного TOC
 
 ---
 
@@ -121,30 +128,58 @@ python3 generate_book2.py && xelatex selfology-book2.tex
 
 ```
 products/
-├── CLAUDE.md              ← этот файл
-├── README.md              ← обзор продуктов
+├── CLAUDE.md                    ← этот файл
+├── README.md                    ← roadmap продуктов
+├── docs/
+│   ├── PRICING_STRATEGY.md      ← стратегия ценообразования
+│   └── TERMS.md                 ← условия использования (RU+EN)
 └── book/
-    ├── ALGORITHM.md       ← алгоритм генерации (для PM)
     ├── scripts/
-    │   ├── merge_databases.py      ← AI-мёрдж баз (Claude)
-    │   ├── rewrite_descriptions.py ← переформулировка описаний
-    │   ├── apply_all_changes.py    ← создание master.json
-    │   └── validate_questions.py   ← 3-этапная валидация
-    ├── templates/
-    │   ├── selfology-book.latex    ← LaTeX шаблон
-    │   └── ru/
-    │       ├── intro.md
-    │       ├── warnings.md
-    │       └── conclusion.md
+    │   ├── add_watermark.py     ← персонализация PDF для покупателя
+    │   ├── generate_book1.py    ← генератор Book 1 (в latex/)
+    │   ├── generate_book2.py    ← генератор Book 2 (в latex/)
+    │   ├── merge_databases.py   ← мёрдж баз данных
+    │   └── validate_questions.py
     ├── latex/
-    │   ├── generate_book1.py
-    │   ├── generate_book2.py
-    │   └── selfology-book.sty
+    │   ├── selfology-book.sty   ← стили LaTeX + copyright page
+    │   ├── generate_book1.py    ← генератор .tex для Book 1
+    │   ├── generate_book2.py    ← генератор .tex для Book 2
+    │   └── *.tex, *.pdf         ← сгенерированные файлы
     └── exports/
-        └── ru/
-            ├── selfology-book1.pdf
-            └── selfology-book2.pdf
+        ├── ru/                  ← готовые PDF (RU)
+        ├── en/                  ← готовые PDF (EN)
+        └── es/                  ← готовые PDF (ES)
 ```
+
+---
+
+## Интеграция с сайтом (TODO)
+
+### Gumroad Webhook → Watermark
+```
+1. Покупатель оплачивает на Gumroad
+2. Gumroad webhook → наш сервер
+3. Сервер запускает add_watermark.py с email покупателя
+4. Персонализированный PDF отправляется покупателю
+```
+
+### Boosty (Россия)
+- Ручная обработка или интеграция через API
+- Цены в RUB напрямую
+
+---
+
+## Notion Templates
+
+**Database IDs:**
+| Шаблон | Database ID |
+|--------|-------------|
+| RU Book 1 | `cc6f060d-1957-4f44-876e-9edd29c827fa` |
+| RU Book 2 | `7f068703-fcb0-43d9-83e3-15d4dcee4637` |
+| EN Book 1 | `38084469-80d0-4f7f-ad6a-11c09c581904` |
+| EN Book 2 | `915dab6b-69bf-456e-8c46-b0ee3dd70444` |
+| ES Book 1 | `137f859c-8977-4064-aa78-5d0c14bb5446` |
+| ES Book 2 | `0d83e3d3-f235-4dd8-936a-4ced54a0de98` |
 
 ---
 
@@ -158,9 +193,58 @@ products/
 
 ---
 
-## Что пользователь должен ЧУВСТВОВАТЬ
+## 🎨 Генерация обложек продуктов (NEW)
 
-- Глубину — через визуальный вес, не через слова
-- Безопасность — "тут будет непросто, приготовься"
-- Прогресс — "я двигаюсь вперёд"
-- Пространство — "мне дают время подумать"
+**Проект:** `/home/ksnk/publishing/hub`
+
+### Готовые обложки:
+
+```
+ghost-media/media/selfology/products/
+├── lead-magnet/
+│   ├── en/
+│   │   ├── cover.png      ✅ Обложка
+│   │   └── preview.png    ✅ Превью с содержимым
+│   ├── ru/                (TODO)
+│   └── es/                (TODO)
+├── book1/                 (TODO)
+├── book2/                 (TODO)
+└── sampler/               (TODO)
+```
+
+### Как генерировать обложки:
+
+```bash
+cd /home/ksnk/publishing/hub
+source venv/bin/activate
+
+# Генерация обложки
+python -m api.generate_selfology_covers --product free_program
+python -m api.generate_selfology_covers --product book1
+python -m api.generate_selfology_covers --product book2
+
+# Тест (показать промпт)
+python -m api.generate_selfology_covers --product free_program --test
+```
+
+### Фирменные цвета Selfology (для обложек):
+
+| Цвет | HEX | Продукт |
+|------|-----|---------|
+| Soul Purple | `#7C3AED` | Lead Magnet |
+| Insight Teal | `#06B6D4` | Book 1 |
+| Depth Indigo | `#1E1B4B` | Book 2 |
+| Warmth Amber | `#F59E0B` | Sampler |
+
+### Художники-референсы:
+- Hilma af Klint (25%) — духовная абстракция
+- Wassily Kandinsky (25%) — эмоции через цвет
+- Vincent van Gogh (20%) — экспрессивные мазки
+- James Turrell (15%) — свет и пространство
+- Agnes Martin (15%) — медитативный минимализм
+
+**Документация:** `ghost-media/docs/img-prompts/selfology/README.md`
+
+---
+
+*Обновлено: 5 Декабря 2025*

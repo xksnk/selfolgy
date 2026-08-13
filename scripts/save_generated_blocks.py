@@ -9,7 +9,7 @@ from pathlib import Path
 from datetime import datetime
 
 # Путь для сохранения
-OUTPUT_DIR = Path("/home/ksnk/n8n-enterprise/projects/selfology/intelligent_question_core/data/generated_blocks")
+OUTPUT_DIR = Path("/home/ksnk/platforms/selfology-bot/intelligent_question_core/data/generated_blocks")
 
 # ВСТАВЬ СЮДА JSON ИЗ TASK OUTPUTS:
 # После запуска скрипта, скопируй JSON массивы из терминала в соответствующие переменные

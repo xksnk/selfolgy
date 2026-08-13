@@ -226,7 +226,7 @@ class SelfologyMasterAPI:
         cluster_type = question.get("cluster_type", "Exploration")
 
         if cluster_type == "Integration":
-            model = "claude-sonnet-4-20250514"
+            model = "claude-sonnet-4-6"
             reasoning = "Integration кластер требует глубокой модели"
         elif cluster_type == "Foundation":
             model = "gpt-4o-mini"

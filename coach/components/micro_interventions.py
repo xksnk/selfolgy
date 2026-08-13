@@ -47,15 +47,15 @@ class MicroInterventions:
         """Создает reframing негативного убеждения"""
         negative = context.get('negative_statement', 'это сложно')
         templates = [
-            f"Кстати, когда вы говорите '{negative}', что если посмотреть на это как на вызов для роста?",
-            f"Интересно переформулировать '{negative}' как 'пока это сложно, но я учусь'?",
+            f"Когда ты говоришь '{negative}' — что если посмотреть на это как на вызов для роста?",
+            f"Попробуй переформулировать '{negative}' как 'пока это сложно, но я учусь'.",
         ]
         return random.choice(templates)
 
     def _create_anchor(self, context: Dict[str, Any]) -> str:
         """Создает якорение позитивного состояния"""
         positive = context.get('positive_state', 'уверенность')
-        return f"💫 Запомните это ощущение {positive}. К нему можно возвращаться."
+        return f"💫 Запомни это ощущение {positive}. К нему можно возвращаться."
 
     def _create_challenge(self, context: Dict[str, Any]) -> str:
         """Создает мягкий вызов"""

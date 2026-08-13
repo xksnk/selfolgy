@@ -32,3 +32,8 @@ class ChatStates(StatesGroup):
     """Состояния чата с AI-коучем"""
     active = State()
     paused = State()
+
+
+class InboxStates(StatesGroup):
+    """Состояния быстрого захвата мыслей"""
+    waiting_for_thought = State()

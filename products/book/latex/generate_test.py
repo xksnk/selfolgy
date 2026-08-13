@@ -4,7 +4,7 @@
 import json
 
 # Загрузка данных
-with open('/home/ksnk/microservices/critical/selfology-bot/intelligent_question_core/data/selfology_programs_v2.json') as f:
+with open('/home/ksnk/platforms/selfology-bot/intelligent_question_core/data/selfology_programs_v2.json') as f:
     data = json.load(f)
 
 # Время по типу кластера
@@ -269,7 +269,7 @@ output.append(generate_program(data['programs'][2], is_first=False))
 output.append(r'\end{document}')
 
 # Сохранение
-with open('/home/ksnk/microservices/critical/selfology-bot/products/book/latex/test-2programs.tex', 'w') as f:
+with open('/home/ksnk/platforms/selfology-bot/products/book/latex/test-2programs.tex', 'w') as f:
     f.write("\n".join(output))
 
 print("Generated: test-2programs.tex")

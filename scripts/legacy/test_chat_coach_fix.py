@@ -7,8 +7,8 @@ import sys
 import os
 
 # Set up path
-sys.path.insert(0, '/home/ksnk/n8n-enterprise/projects/selfology')
-os.chdir('/home/ksnk/n8n-enterprise/projects/selfology')
+sys.path.insert(0, '/home/ksnk/platforms/selfology-bot')
+os.chdir('/home/ksnk/platforms/selfology-bot')
 
 from selfology_bot.database.service import DatabaseService
 from services.chat_coach import ChatCoachService

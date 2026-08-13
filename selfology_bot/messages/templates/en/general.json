@@ -1,0 +1,135 @@
+{
+  "main_menu": {
+    "template": "{{ status_message }}\n\n\ud83c\udfe0 <b>Selfology Main Menu</b>\n\nChoose an action:\n\n\ud83d\udcac <b>Chat with AI Coach</b> \u2014 personal conversations, coaching, and support\n\ud83e\udde0 <b>Get to Know You</b> \u2014 the more you share, the better I understand you\n\ud83d\udcca <b>My Profile</b> \u2014 your progress and statistics",
+    "variables": ["status_message"],
+    "parse_mode": "HTML"
+  },
+
+  "help": {
+    "template": "\ud83c\udd98 <b>Selfology Help</b>\n\n<b>\ud83d\udccb Commands:</b>\n/start \u2014 Main menu\n/help \u2014 This help page\n/profile \u2014 My profile\n/chat \u2014 Chat with AI coach\n/onboarding \u2014 Get to know you (questions)\n/export_me \u2014 Download my data (GDPR)\n/delete_me \u2014 Delete account\n\n<b>\ud83e\udd16 What the AI coach can do:</b>\n\u2022 Psychological support and coaching\n\u2022 Situation and emotion analysis\n\u2022 Personalized recommendations\n\u2022 Emotional intelligence development\n\n<b>\ud83d\udd12 Privacy:</b>\nYour data is protected and never shared with third parties.\n\n<b>\ud83d\udcde Support:</b>\nQuestions and feedback: @selfology_support",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "user_profile": {
+    "template": "\ud83d\udc64 <b>Your Profile</b>\n\n<b>\ud83d\udcdd Basic Information:</b>\n\u2022 <b>Name:</b> {{ name }}\n\u2022 <b>Telegram ID:</b> <code>{{ telegram_id }}</code>\n\u2022 <b>Username:</b> @{{ username }}\n\u2022 <b>Plan:</b> {{ tier_display }}\n\n<b>\ud83d\udcca Statistics:</b>\n\u2022 <b>With us:</b> {{ days_with_us }} days\n\u2022 <b>Member since:</b> {{ member_since }}\n\u2022 <b>Last active:</b> {{ last_active }}\n\n<b>\ud83d\udd12 Privacy:</b>\n\u2022 <b>GDPR Consent:</b> {{ consent_status }}\n\u2022 <b>Consent date:</b> {{ consent_date }}\n\u2022 <b>Onboarding:</b> {{ onboarding_status }}\n\n<i>All data is stored securely and can be deleted upon request.</i>",
+    "variables": ["name", "telegram_id", "username", "tier_display", "days_with_us", "member_since", "last_active", "consent_status", "consent_date", "onboarding_status"],
+    "parse_mode": "HTML"
+  },
+
+  "profile_overview": {
+    "template": "\ud83d\udcca <b>Your Profile</b>\n\n\ud83d\udc64 <b>{{ user_name }}</b> \u2022 {{ user_tier }}\n\ud83d\udcc5 With us: {{ days_with_us }} days\n\n<b>\ud83e\udde0 Psychological Profile:</b>\n{{ personality_summary }}\n\n<b>\ud83d\udcc8 Activity:</b>\n\u2022 Chat messages: {{ total_messages }}\n\u2022 Assessments completed: {{ completed_assessments }}\n\u2022 Goals set: {{ total_goals }}\n\u2022 Diary entries: {{ diary_entries }}\n\n<b>\ud83c\udfaf Current Goals:</b>\n{{ current_goals }}\n\n<b>\ud83d\udca1 Latest Insight:</b>\n<i>{{ latest_insight }}</i>",
+    "variables": ["user_name", "user_tier", "days_with_us", "personality_summary", "total_messages", "completed_assessments", "total_goals", "diary_entries", "current_goals", "latest_insight"],
+    "parse_mode": "HTML"
+  },
+
+  "coming_soon": {
+    "template": "\ud83d\udea7 <b>Coming Soon</b>\n\nThis feature is not yet available, but we are actively working on it!\n\n\ud83d\udd04 <b>In progress:</b>\n\u2022 {{ feature_name }}\n\u2022 Expected date: {{ expected_date }}\n\n\ud83d\udce2 You will be notified as soon as the feature is ready.\n\nIn the meantime, feel free to explore other features!",
+    "variables": ["feature_name", "expected_date"],
+    "parse_mode": "HTML"
+  },
+
+  "loading": {
+    "template": "\u23f3 <b>Processing your request...</b>\n\n{{ loading_message }}\n\n<i>Please wait a few seconds</i>",
+    "variables": ["loading_message"],
+    "parse_mode": "HTML"
+  },
+
+  "success": {
+    "template": "\u2705 <b>Success!</b>\n\n{{ success_message }}",
+    "variables": ["success_message"],
+    "parse_mode": "HTML"
+  },
+
+  "context_switch_to_chat": {
+    "template": "\ud83d\udcac <b>Switching to chat mode...</b>\n\n\ud83d\udca1 Onboarding progress saved. Return anytime with /onboarding",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "context_switch_to_onboarding": {
+    "template": "\ud83e\udde0 <b>Returning to onboarding...</b>\n\n\ud83d\udca1 Continuing from question {{ question_number }} of {{ total_questions }}",
+    "variables": ["question_number", "total_questions"],
+    "parse_mode": "HTML"
+  },
+
+  "delete_me_confirm": {
+    "template": "\u26a0\ufe0f <b>Account Deletion</b>\n\n<b>Are you sure you want to delete ALL your data?</b>\n\nThe following will be permanently removed:\n\u2022 Profile and response history\n\u2022 Psychological profile (Big Five, traits)\n\u2022 Unique signatures and evolution\n\u2022 Chat history with AI coach\n\u2022 All vector data\n\u2022 Cache and state data\n\n<b>This action cannot be undone.</b>\n\nYou may want to export your data first using /export_me",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "delete_me_success": {
+    "template": "\u2705 <b>Account Deleted</b>\n\nAll your data has been permanently removed from:\n\u2022 PostgreSQL (all tables)\n\u2022 Vector database\n\u2022 Cache and state data\n\nThank you for being with us. You can start fresh anytime with /start",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "export_me_preparing": {
+    "template": "\ud83d\udce6 <b>Preparing your data...</b>\n\nThis may take a few seconds.",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "export_me_success": {
+    "template": "\ud83d\udcc4 <b>Your Data</b> (GDPR Art. 20 \u2014 Right to Data Portability)\n\nThis file contains all your data in JSON format:\n\u2022 Profile and settings\n\u2022 Question responses\n\u2022 Psychological analysis\n\u2022 Chat history\n\u2022 Trait evolution",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "keyboards": {
+    "main_menu": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udcac Chat with AI Coach", "callback_data": "start_chat"}
+        ],
+        [
+          {"text": "\ud83e\udde0 Get to Know You", "callback_data": "start_onboarding"},
+          {"text": "\ud83d\udcca My Profile", "callback_data": "show_profile"}
+        ],
+        [
+          {"text": "\ud83c\udd98 Help", "callback_data": "help"}
+        ]
+      ]
+    },
+
+    "back_to_menu": {
+      "buttons": [
+        [{"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}]
+      ]
+    },
+
+    "back_and_help": {
+      "buttons": [
+        [
+          {"text": "\u2b05\ufe0f Back", "callback_data": "back"},
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ],
+        [
+          {"text": "\ud83c\udd98 Help", "callback_data": "help"}
+        ]
+      ]
+    },
+
+    "profile_actions": {
+      "buttons": [
+        [
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ]
+      ]
+    },
+
+    "loading_cancel": {
+      "buttons": [
+        [{"text": "\u274c Cancel", "callback_data": "cancel_loading"}]
+      ]
+    },
+
+    "delete_confirm": {
+      "buttons": [
+        [{"text": "\ud83d\uddd1 Yes, delete all my data", "callback_data": "delete_confirm_yes"}],
+        [{"text": "\u274c Cancel", "callback_data": "delete_confirm_cancel"}]
+      ]
+    }
+  }
+}

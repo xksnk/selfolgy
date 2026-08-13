@@ -1,0 +1,32 @@
+\xpginauxfiletrue 
+\selectlanguage *{spanish}
+\contentsline {chapter}{Pensar en~la~Vida}{6}{}%
+\contentsline {chapter}{Pensar en~la~Carrera o~el~Negocio}{15}{}%
+\contentsline {chapter}{Reflexionar sobre la~salud}{22}{}%
+\contentsline {chapter}{Conocerse a~S Mismo}{28}{}%
+\contentsline {chapter}{Mejorar el~Estado Emocional}{35}{}%
+\contentsline {chapter}{Revisar Objetivos}{42}{}%
+\contentsline {chapter}{Soadores}{49}{}%
+\contentsline {chapter}{Reflexin}{56}{}%
+\contentsline {chapter}{3 Pilares de~Purificacin}{61}{}%
+\contentsline {chapter}{Recurso}{66}{}%
+\contentsline {chapter}{Lmites de~la~Personalidad}{72}{}%
+\contentsline {chapter}{Trabajo con los Miedos}{81}{}%
+\contentsline {chapter}{Entender las Relaciones}{91}{}%
+\contentsline {chapter}{Agotamiento Recurso}{101}{}%
+\contentsline {chapter}{Sanacin del~Pasado}{109}{}%
+\contentsline {chapter}{Cuerpo y~Emociones}{119}{}%
+\contentsline {chapter}{Dinero y~Autoestima}{126}{}%
+\contentsline {chapter}{Crisis 27 / 45}{135}{}%
+\contentsline {chapter}{Ansiedad por la~IA y~el~Futuro del~Trabajo}{143}{}%
+\contentsline {chapter}{Info-obesidad}{151}{}%
+\contentsline {chapter}{Indefensin Aprendida 2.0}{160}{}%
+\contentsline {chapter}{Dependencia Parasocial}{169}{}%
+\contentsline {chapter}{Vida Hbrida --- Trabajo Remoto}{177}{}%
+\contentsline {chapter}{Autenticidad vs Algoritmos}{186}{}%
+\contentsline {chapter}{Eco-culpa y~Ansiedad Climtica}{195}{}%
+\contentsline {chapter}{Sndrome del~Impostor en~la~Era de~LinkedIn}{203}{}%
+\contentsline {chapter}{Ansiedad Dominical}{210}{}%
+\contentsline {chapter}{Culpa Parental por el~Tiempo de~Pantalla}{215}{}%
+\contentsline {chapter}{FOMO de~Criptomonedas}{220}{}%
+\xpginauxfilefalse 

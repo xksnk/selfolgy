@@ -28,7 +28,7 @@ import redis.asyncio as redis
 REDIS_FSM_HOST = os.getenv("REDIS_FSM_HOST", "172.18.0.8")
 REDIS_FSM_PORT = int(os.getenv("REDIS_FSM_PORT", "6379"))
 REDIS_FSM_DB = int(os.getenv("REDIS_FSM_DB", "1"))
-BOT_TOKEN = "8197893707:AAEbGC7r_4GGWXvgah-q-mLw5pp7YIxhK9g"
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 
 # Тестовые состояния
 class TestStates(StatesGroup):

@@ -10,6 +10,8 @@ from enum import Enum
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
 
+from core.ai_models import DEFAULT_SONNET, DEFAULT_HAIKU  # SSOT
+
 class AnalysisTask(Enum):
     """Типы задач анализа"""
     QUESTION_CLASSIFICATION = "question_classification"    # Классификация вопросов
@@ -24,8 +26,8 @@ class AIModel(Enum):
     """Доступные AI модели"""
     GPT_4O_MINI = "gpt-4o-mini"                 # Быстрый и дешевый
     GPT_4O = "gpt-4o"                           # Балансированный
-    CLAUDE_SONNET = "claude-3-5-sonnet-20241022"   # Глубокий анализ
-    CLAUDE_HAIKU = "claude-3-haiku-20240307"    # Быстрый и точный
+    CLAUDE_SONNET = DEFAULT_SONNET              # Глубокий анализ (SSOT)
+    CLAUDE_HAIKU = DEFAULT_HAIKU                # Быстрый и точный (SSOT)
     TEXT_EMBEDDING_SMALL = "text-embedding-3-small"  # Векторизация
 
 @dataclass

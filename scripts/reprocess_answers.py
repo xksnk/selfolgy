@@ -56,7 +56,7 @@ async def main():
         "host": os.getenv("DB_HOST", "localhost"),
         "port": int(os.getenv("DB_PORT", 5434)),
         "user": os.getenv("DB_USER", "selfology_user"),
-        "password": os.getenv("DB_PASSWORD", "selfology_secure_2024"),
+        "password": os.getenv("DB_PASSWORD", ""),
         "database": os.getenv("DB_NAME", "selfology"),
     }
 

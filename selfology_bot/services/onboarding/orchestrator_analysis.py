@@ -171,6 +171,8 @@ class OrchestratorAnalysisMixin:
         answer_id: int | None = None
     ):
         """Запустить фоновый AI анализ"""
+        import time as _time
+        _bg_start = _time.monotonic()
         try:
             result = await self._analysis_pipeline.process_answer(
                 user_id=user_id,
@@ -180,7 +182,14 @@ class OrchestratorAnalysisMixin:
                 answer_id=answer_id
             )
 
+            from selfology_bot.monitoring.beta_events import record_pipeline_step
+            _dur = (_time.monotonic() - _bg_start) * 1000
             if result.success:
+                record_pipeline_step("bg", 0, "background_task_completed", user_id,
+                                     duration_ms=_dur,
+                                     metadata={"answer_id": answer_id,
+                                               "personality_updated": result.personality_updated,
+                                               "vectors_created": result.vectors_created})
                 logger.info(
                     f"✅ Background analysis completed for user {user_id}: "
                     f"personality={'✅' if result.personality_updated else '❌'}, "
@@ -188,12 +197,22 @@ class OrchestratorAnalysisMixin:
                     f"time={result.processing_time_ms}ms"
                 )
             else:
+                record_pipeline_step("bg", 0, "background_task_partial", user_id,
+                                     duration_ms=_dur, success=False, error=result.error,
+                                     metadata={"answer_id": answer_id})
                 logger.warning(f"⚠️ Background analysis failed for user {user_id}: {result.error}")
 
         except asyncio.CancelledError:
+            from selfology_bot.monitoring.beta_events import record_pipeline_step
+            record_pipeline_step("bg", 0, "background_task_cancelled", user_id,
+                                 duration_ms=(_time.monotonic() - _bg_start) * 1000)
             logger.info(f"🛑 Background analysis cancelled for user {user_id} (shutdown)")
             raise
         except Exception as e:
+            from selfology_bot.monitoring.beta_events import record_pipeline_step
+            record_pipeline_step("bg", 0, "background_task_error", user_id,
+                                 duration_ms=(_time.monotonic() - _bg_start) * 1000,
+                                 success=False, error=str(e)[:500])
             logger.error(f"❌ Background analysis error for user {user_id}: {e}")
 
     # =========================================================================

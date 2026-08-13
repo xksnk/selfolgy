@@ -12,6 +12,7 @@ AI Question Merger — объединение баз вопросов через
 """
 
 import json
+from core.ai_models import DEFAULT_SONNET  # SSOT
 import asyncio
 import argparse
 from pathlib import Path
@@ -38,7 +39,7 @@ V2_FILE = DATA_DIR / "selfology_programs_v2.json"
 CORE_FILE = DATA_DIR / "selfology_intelligent_core.json"
 OUTPUT_FILE = DATA_DIR / "selfology_unified.json"
 
-MODEL = "claude-sonnet-4-20250514"  # Claude Sonnet 4
+MODEL = DEFAULT_SONNET  # SSOT
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # ПРОМПТЫ

@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import datetime
 
 # Пути
-BASE_DIR = Path("/home/ksnk/n8n-enterprise/projects/selfology")
+BASE_DIR = Path("/home/ksnk/platforms/selfology-bot")
 EXISTING_FILE = BASE_DIR / "intelligent_question_core/data/selfology_intelligent_core.json"
 GENERATED_DIR = BASE_DIR / "intelligent_question_core/data/generated_blocks"
 OUTPUT_FILE = BASE_DIR / "intelligent_question_core/data/selfology_intelligent_core_enhanced.json"

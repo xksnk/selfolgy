@@ -29,7 +29,7 @@ async def process_answer(answer_id: int):
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", 5432)),
         user=os.getenv("DB_USER", "n8n"),
-        password=os.getenv("DB_PASSWORD", "sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU="),
+        password=os.getenv("DB_PASSWORD", ""),
         database=os.getenv("DB_NAME", "n8n")
     )
 
@@ -83,7 +83,7 @@ async def process_answer(answer_id: int):
             host=os.getenv("DB_HOST", "localhost"),
             port=int(os.getenv("DB_PORT", 5432)),
             user=os.getenv("DB_USER", "n8n"),
-            password=os.getenv("DB_PASSWORD", "sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU="),
+            password=os.getenv("DB_PASSWORD", ""),
             database=os.getenv("DB_NAME", "n8n"),
             schema="selfology"
         )

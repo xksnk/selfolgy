@@ -10,6 +10,7 @@
 4. 🔄 Активная сессия (кратко)
 """
 
+import os
 import asyncio
 import json
 import requests
@@ -29,7 +30,7 @@ class OnboardingProfiler:
     MAX_WIDTH = 44           # Максимальная ширина строки
 
     def __init__(self):
-        self.DATABASE_URL = "postgresql+asyncpg://n8n:sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=@localhost:5432/n8n"
+        self.DATABASE_URL = f"postgresql+asyncpg://n8n:{os.getenv('DB_PASSWORD', '')}@localhost:5432/n8n"
         self.engine = create_async_engine(self.DATABASE_URL, echo=False)
         self.async_session = sessionmaker(self.engine, class_=AsyncSession, expire_on_commit=False)
         self.qdrant_url = "http://localhost:6333"

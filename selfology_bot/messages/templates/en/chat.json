@@ -1,0 +1,116 @@
+{
+  "chat_start": {
+    "template": "\ud83d\udcac <b>Chat with AI Coach</b>\n\nHi, {{ user_name }}! I'm your personal coach, here to help with anything related to personal growth.\n\n\ud83c\udfaf <b>I can help you with:</b>\n\u2022 Working through a challenging situation\n\u2022 Processing emotions\n\u2022 Finding motivation and energy\n\u2022 Setting and achieving goals\n\u2022 Building helpful habits\n\u2022 Improving relationships\n\n\ud83d\udca1 <b>Simply write</b> whatever is on your mind or what you'd like to explore. I'll ask follow-up questions and offer insights.\n\n<i>Our conversation is confidential and secure.</i>\n\nWhat would you like to talk about?",
+    "variables": ["user_name"],
+    "parse_mode": "HTML"
+  },
+
+  "chat_suggestions": {
+    "template": "\ud83d\udcad <b>Conversation Starters</b>\n\nNot sure where to begin? Here are some ideas:\n\n\ud83d\udd0d <b>Self-Discovery:</b>\n\u2022 \"Help me understand my strengths\"\n\u2022 \"Why do I react the way I do?\"\n\u2022 \"What inner barriers might I have?\"\n\n\ud83c\udfaf <b>Goals and Plans:</b>\n\u2022 \"I want to change careers but don't know how\"\n\u2022 \"How can I find work-life balance?\"\n\u2022 \"Help me set a goal for this month\"\n\n\ud83d\udc9a <b>Emotions and Relationships:</b>\n\u2022 \"How do I cope with stress?\"\n\u2022 \"I'm having a conflict with a colleague\"\n\u2022 \"I'm feeling burned out\"\n\n<i>Or simply share what's going on in your life right now.</i>",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "ai_thinking": {
+    "template": "\ud83e\udd14 <b>Reflecting on your message...</b>\n\n{{ thinking_message }}\n\n<i>Preparing a personalized response...</i>",
+    "variables": ["thinking_message"],
+    "parse_mode": "HTML"
+  },
+
+  "chat_summary_offer": {
+    "template": "\ud83d\udccb <b>Would you like to save a session summary?</b>\n\nWe covered a lot of important ground. I can create a brief summary of our conversation with key insights and recommendations.\n\n\u2728 <b>The summary will include:</b>\n\u2022 Main topics discussed\n\u2022 Your discoveries and insights\n\u2022 Practical recommendations\n\u2022 Next steps\n\u2022 Action plan (if applicable)\n\nThis will help you remember key moments and revisit them later.",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "chat_ended": {
+    "template": "\ud83d\udc4b <b>See you next time!</b>\n\nIt was great talking with you, {{ user_name }}.\n\n\ud83d\udcdd <b>What we discussed:</b>\n{{ chat_summary }}\n\n\ud83d\udca1 <b>Key insight from this session:</b>\n<i>{{ key_insight }}</i>\n\n\ud83c\udfaf <b>Today's recommendation:</b>\n{{ daily_recommendation }}\n\n<i>Until next time! Remember \u2014 I'm always here when you need support.</i>",
+    "variables": ["user_name", "chat_summary", "key_insight", "daily_recommendation"],
+    "parse_mode": "HTML"
+  },
+
+  "context_reminder": {
+    "template": "\ud83d\udcda <b>Our Conversation Context</b>\n\nFor better understanding, here's what I know about you:\n\n\ud83d\udc64 <b>Your characteristics:</b>\n{{ personality_context }}\n\n\ud83c\udfaf <b>Current goals:</b>\n{{ current_goals_context }}\n\n\ud83d\udcad <b>Recent topics:</b>\n{{ recent_topics }}\n\n<i>If anything has changed or no longer applies, just let me know!</i>",
+    "variables": ["personality_context", "current_goals_context", "recent_topics"],
+    "parse_mode": "HTML"
+  },
+
+  "mood_check": {
+    "template": "\ud83c\udf21\ufe0f <b>How are you feeling?</b>\n\nBefore we begin, let's check in on your current state.\n\n\ud83d\ude0a How would you rate your mood right now?\n\n<i>This helps me better tailor our conversation to your needs.</i>",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "keyboards": {
+    "chat_start": {
+      "buttons": [
+        [{"text": "\ud83d\udcad Conversation Starters", "callback_data": "chat_suggestions"}],
+        [{"text": "\ud83c\udf21\ufe0f Mood Check-In", "callback_data": "mood_check"}],
+        [{"text": "\ud83d\udcda My Context", "callback_data": "context_reminder"}],
+        [{"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}]
+      ]
+    },
+
+    "chat_active": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udcdd Session Summary", "callback_data": "chat_summary"},
+          {"text": "\ud83c\udfaf Set a Goal", "callback_data": "set_goal_from_chat"}
+        ],
+        [
+          {"text": "\u23f8\ufe0f Pause", "callback_data": "chat_pause"},
+          {"text": "\ud83d\udd1a End Chat", "callback_data": "end_chat"}
+        ]
+      ]
+    },
+
+    "mood_scale": {
+      "buttons": [
+        [
+          {"text": "\ud83d\ude1e 1", "callback_data": "mood_1"},
+          {"text": "\ud83d\ude15 2", "callback_data": "mood_2"},
+          {"text": "\ud83d\ude10 3", "callback_data": "mood_3"}
+        ],
+        [
+          {"text": "\ud83d\ude42 4", "callback_data": "mood_4"},
+          {"text": "\ud83d\ude0a 5", "callback_data": "mood_5"}
+        ]
+      ]
+    },
+
+    "chat_suggestions_menu": {
+      "buttons": [
+        [{"text": "\ud83d\udd0d Self-Discovery", "callback_data": "suggest_self_discovery"}],
+        [{"text": "\ud83c\udfaf Goals and Plans", "callback_data": "suggest_goals"}],
+        [{"text": "\ud83d\udc9a Emotions and Relationships", "callback_data": "suggest_emotions"}],
+        [{"text": "\ud83d\udcac Just Chat", "callback_data": "suggest_casual"}],
+        [{"text": "\u2b05\ufe0f Back to Chat", "callback_data": "back_to_chat"}]
+      ]
+    },
+
+    "save_summary": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udcbe Save Summary", "callback_data": "save_chat_summary"},
+          {"text": "\ud83d\udce7 Send via Email", "callback_data": "email_summary"}
+        ],
+        [
+          {"text": "\ud83d\udcdd Save to Journal", "callback_data": "summary_to_diary"},
+          {"text": "\u274c No Thanks", "callback_data": "skip_summary"}
+        ]
+      ]
+    },
+
+    "end_chat": {
+      "buttons": [
+        [
+          {"text": "\ud83d\udcac New Chat", "callback_data": "start_new_chat"},
+          {"text": "\ud83d\udcca My Profile", "callback_data": "profile"}
+        ],
+        [
+          {"text": "\ud83c\udfe0 Main Menu", "callback_data": "main_menu"}
+        ]
+      ]
+    }
+  }
+}

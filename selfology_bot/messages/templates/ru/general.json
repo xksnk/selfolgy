@@ -1,12 +1,12 @@
 {
   "main_menu": {
-    "template": "{{ status_message }}\n\n🏠 <b>Главное меню</b>\n\nВыберите приложение:\n\n💬 <b>Чат с AI-коучем</b> /chat — личные беседы, коучинг и поддержка\n🧠 <b>Психологические оценки</b> /diagnostics — узнайте себя лучше\n📊 <b>Мой профиль</b> /profile — результаты анализов и прогресс\n🎯 <b>Цели и планы</b> /goals — постановка и отслеживание целей\n📝 <b>Дневник наблюдений</b> /checkup — записи и инсайты\n⚙️ <b>Настройки</b> /settings — язык, уведомления, приватность\n\n🧠 <b>Продолжить знакомство</b> /onboarding — ответы на вопросы интеллектуального ядра, чем больше ответов тем лучше система понимает вас, и тем точнее ее ответы в чате и других приложениях",
+    "template": "{{ status_message }}\n\n🏠 <b>Главное меню Selfology</b>\n\nВыберите действие:\n\n💬 <b>Чат с AI-коучем</b> — личные беседы, коучинг и поддержка\n🧠 <b>Знакомство</b> — чем больше ответов, тем точнее понимание вас\n📊 <b>Мой профиль</b> — ваш прогресс и статистика",
     "variables": ["status_message"],
     "parse_mode": "HTML"
   },
   
   "help": {
-    "template": "🆘 <b>Помощь по боту Selfology</b>\n\n<b>📋 Основные команды:</b>\n/start — Главное меню\n/help — Эта справка\n/profile — Показать мой профиль\n/chat — Быстрый старт чата с коучем\n/goals — Управление целями\n/settings — Настройки\n\n<b>🤖 Возможности AI-коуча:</b>\n• Психологическая поддержка\n• Анализ ситуаций и эмоций\n• Персональные рекомендации\n• Помощь в постановке целей\n• Развитие эмоционального интеллекта\n\n<b>🔒 Приватность:</b>\nВаши данные защищены и не передаются третьим лицам. Подробнее: /privacy\n\n<b>📞 Поддержка:</b>\nВопросы и предложения: @selfology_support",
+    "template": "🆘 <b>Помощь по Selfology</b>\n\n<b>📋 Команды:</b>\n/start — Главное меню\n/help — Эта справка\n/profile — Мой профиль\n/chat — Чат с AI-коучем\n/onboarding — Знакомство (вопросы)\n/export_me — Скачать мои данные (GDPR)\n/delete_me — Удалить аккаунт\n\n<b>🤖 Что умеет AI-коуч:</b>\n• Психологическая поддержка и коучинг\n• Анализ ситуаций и эмоций\n• Персональные рекомендации\n• Развитие эмоционального интеллекта\n\n<b>🔒 Приватность:</b>\nВаши данные защищены и не передаются третьим лицам.\n\n<b>📞 Поддержка:</b>\nВопросы и предложения: @selfology_support",
     "variables": [],
     "parse_mode": "HTML"
   },
@@ -53,22 +53,60 @@
     "parse_mode": "HTML"
   },
 
+  "delete_me_confirm": {
+    "template": "⚠️ <b>Удаление аккаунта</b>\n\n<b>Вы уверены, что хотите удалить ВСЕ свои данные?</b>\n\nБудут удалены:\n• Профиль и история ответов\n• Психологический профиль (Big Five, черты)\n• Уникальные сигнатуры и эволюция\n• История чатов с AI-коучем\n• Все векторные данные\n• Кеш и состояния\n\n<b>Это действие нельзя отменить.</b>\n\nВы можете сначала экспортировать данные командой /export_me",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "delete_me_success": {
+    "template": "✅ <b>Аккаунт удалён</b>\n\nВсе ваши данные были безвозвратно удалены из:\n• PostgreSQL (все таблицы)\n• Векторная база данных\n• Кеш и состояния\n\nСпасибо, что были с нами. Вы можете начать заново командой /start",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "export_me_preparing": {
+    "template": "📦 <b>Подготавливаю ваши данные...</b>\n\nЭто может занять несколько секунд.",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "export_me_success": {
+    "template": "📄 <b>Ваши данные</b> (GDPR Art. 20)\n\nФайл содержит все ваши данные в формате JSON:\n• Профиль и настройки\n• Ответы на вопросы\n• Психологический анализ\n• История чатов\n• Эволюция черт",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "inbox_prompt": {
+    "template": "📬 <b>Inbox — быстрый захват мысли</b>\n\nНапишите мысль, идею или задачу.\nОна сохранится для дальнейшего триажа.\n\n<i>Или нажмите «Отмена» чтобы вернуться в меню.</i>",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
+  "inbox_saved": {
+    "template": "✅ <b>Записано!</b>\n\n📬 {{ text }}{{ area_label }}\n\n<i>Мысль сохранена в inbox.</i>",
+    "variables": ["text", "area_label"],
+    "parse_mode": "HTML"
+  },
+
+  "inbox_error": {
+    "template": "❌ Не удалось сохранить мысль. Попробуйте позже.",
+    "variables": [],
+    "parse_mode": "HTML"
+  },
+
   "keyboards": {
     "main_menu": {
       "buttons": [
         [
-          {"text": "💬 Чат с AI", "callback_data": "start_chat"},
-          {"text": "🧠 Оценки", "callback_data": "assessments"}
+          {"text": "💬 Чат с AI-коучем", "callback_data": "start_chat"}
         ],
         [
-          {"text": "📊 Мой профиль", "callback_data": "profile"},
-          {"text": "🎯 Цели", "callback_data": "goals"}
+          {"text": "🧠 Знакомство", "callback_data": "start_onboarding"},
+          {"text": "📊 Мой профиль", "callback_data": "show_profile"}
         ],
         [
-          {"text": "📝 Дневник", "callback_data": "diary"},
-          {"text": "⚙️ Настройки", "callback_data": "settings"}
-        ],
-        [
+          {"text": "📬 Inbox", "callback_data": "inbox"},
           {"text": "🆘 Помощь", "callback_data": "help"}
         ]
       ]
@@ -95,14 +133,6 @@
     "profile_actions": {
       "buttons": [
         [
-          {"text": "🧠 Детальный анализ", "callback_data": "detailed_analysis"},
-          {"text": "📈 Прогресс", "callback_data": "progress"}
-        ],
-        [
-          {"text": "📤 Экспорт данных", "callback_data": "export_data"},
-          {"text": "🗑️ Удалить данные", "callback_data": "delete_data"}
-        ],
-        [
           {"text": "🏠 Главное меню", "callback_data": "main_menu"}
         ]
       ]
@@ -111,6 +141,19 @@
     "loading_cancel": {
       "buttons": [
         [{"text": "❌ Отменить", "callback_data": "cancel_loading"}]
+      ]
+    },
+
+    "inbox_cancel": {
+      "buttons": [
+        [{"text": "❌ Отмена", "callback_data": "inbox_cancel"}]
+      ]
+    },
+
+    "delete_confirm": {
+      "buttons": [
+        [{"text": "🗑 Да, удалить все данные", "callback_data": "delete_confirm_yes"}],
+        [{"text": "❌ Отмена", "callback_data": "delete_confirm_cancel"}]
       ]
     }
   }

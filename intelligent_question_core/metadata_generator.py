@@ -14,6 +14,7 @@
 
 import json
 import asyncio
+import os
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 import asyncpg
@@ -21,11 +22,11 @@ import re
 
 # Настройки БД
 DB_CONFIG = {
-    'host': 'localhost',
-    'port': 5434,
-    'database': 'selfology',
-    'user': 'selfology_user',
-    'password': 'selfology_secure_2024'
+    'host': os.getenv('DB_HOST', 'localhost'),
+    'port': int(os.getenv('DB_PORT', '5434')),
+    'database': os.getenv('DB_NAME', 'selfology'),
+    'user': os.getenv('DB_USER', 'selfology_user'),
+    'password': os.getenv('DB_PASSWORD', ''),
 }
 
 
@@ -146,11 +147,11 @@ def determine_recommended_model(
     """
     # Claude для глубокой работы
     if depth_level in ("SHADOW", "CORE"):
-        return "claude-sonnet-4"
+        return "claude-sonnet-4-6"
     if emotional_weight >= 4:
-        return "claude-sonnet-4"
+        return "claude-sonnet-4-6"
     if energy_dynamic == "HEAVY":
-        return "claude-sonnet-4"
+        return "claude-sonnet-4-6"
 
     # GPT-4o для средней сложности
     if depth_level in ("EDGE", "CONSCIOUS"):

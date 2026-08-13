@@ -9,7 +9,7 @@ from pathlib import Path
 
 # Путь к JSONL логу Claude
 CLAUDE_LOG = Path.home() / ".claude/projects/-home-ksnk/b9bccf6c-f044-476f-ba23-4eb804006f02.jsonl"
-OUTPUT_DIR = Path("/home/ksnk/n8n-enterprise/projects/selfology/intelligent_question_core/data/generated_blocks")
+OUTPUT_DIR = Path("/home/ksnk/platforms/selfology-bot/intelligent_question_core/data/generated_blocks")
 
 # Паттерны для поиска блоков вопросов
 BLOCK_PATTERNS = {

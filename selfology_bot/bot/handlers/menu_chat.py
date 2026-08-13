@@ -11,7 +11,7 @@ import logging
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 
-from selfology_bot.bot.states import ChatStates
+from selfology_bot.bot.states import ChatStates, OnboardingStates
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +105,89 @@ class MenuChatHandlersMixin:
 
         await callback.message.edit_text(text, reply_markup=keyboard, parse_mode='HTML')
         await state.clear()
+
+    # === Assessment кнопки (после GDPR accept) ===
+
+    async def callback_assessment_start(self, callback: CallbackQuery, state: FSMContext):
+        """Кнопка 'Начать оценку' → показывает выбор режима онбординга"""
+        from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+        telegram_id = str(callback.from_user.id)
+        logger.info(f"🚀 User {telegram_id} started assessment via button")
+
+        await callback.answer()
+
+        try:
+            # Проверяем незаконченные кластеры
+            unfinished = await self.onboarding_orchestrator.get_unfinished_clusters(int(telegram_id))
+
+            if unfinished:
+                unfinished_text = "\n".join([
+                    f"• {c['cluster_name']} ({c['questions_answered']}/{c['total_questions']})"
+                    for c in unfinished[:3]
+                ])
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🔄 Закончить кластеры", callback_data="mode_finish")],
+                    [InlineKeyboardButton(text="🎯 Авто-подбор", callback_data="mode_auto")],
+                    [InlineKeyboardButton(text="📚 Выбрать программу", callback_data="mode_program")]
+                ])
+                await callback.message.edit_text(
+                    f"📋 <b>У вас есть незавершённые кластеры:</b>\n\n"
+                    f"{unfinished_text}\n\n"
+                    f"Закончить их или начать новое?",
+                    reply_markup=keyboard, parse_mode='HTML'
+                )
+            else:
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🎯 Авто-подбор", callback_data="mode_auto")],
+                    [InlineKeyboardButton(text="📚 Выбрать программу", callback_data="mode_program")]
+                ])
+                await callback.message.edit_text(
+                    "🧠 <b>Как вы хотите начать?</b>\n\n"
+                    "🎯 <b>Авто-подбор</b> — AI выберет вопросы для построения вашего профиля\n\n"
+                    "📚 <b>Программа</b> — выбрать одну из 29 программ",
+                    reply_markup=keyboard, parse_mode='HTML'
+                )
+
+            await state.set_state(OnboardingStates.choosing_mode)
+
+        except Exception as e:
+            logger.error(f"❌ Error starting assessment for {telegram_id}: {e}")
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
+
+    async def callback_assessment_info(self, callback: CallbackQuery):
+        """Кнопка 'Узнать подробнее' — информация об оценке"""
+        await callback.answer()
+
+        text = (
+            "🧠 <b>Что такое Selfology Assessment?</b>\n\n"
+            "Это набор вопросов, которые помогут мне узнать вас лучше:\n\n"
+            "• <b>Личность</b> — ваши черты и особенности\n"
+            "• <b>Эмоции</b> — как вы обрабатываете чувства\n"
+            "• <b>Ценности</b> — что для вас важно\n"
+            "• <b>Паттерны</b> — привычные стратегии поведения\n\n"
+            "На основе ваших ответов я создам персонализированный профиль "
+            "и смогу давать более точные рекомендации.\n\n"
+            "⏱ Занимает 5-15 минут. Можно останавливаться и продолжать."
+        )
+        keyboard = self.messages.get_keyboard('start_assessment', 'ru')
+        await callback.message.edit_text(text, reply_markup=keyboard, parse_mode='HTML')
+
+    async def callback_assessment_later(self, callback: CallbackQuery, state: FSMContext):
+        """Кнопка 'Пройти позже' — пропустить оценку"""
+        telegram_id = str(callback.from_user.id)
+        logger.info(f"⏰ User {telegram_id} postponed assessment")
+
+        await callback.answer()
+        await state.clear()
+
+        text = (
+            "👋 <b>Хорошо, без проблем!</b>\n\n"
+            "Когда будете готовы, используйте /onboarding для начала.\n"
+            "А пока можете попробовать /chat — поговорить с AI-коучем."
+        )
+        keyboard = self.messages.get_keyboard('main_menu', 'ru')
+        await callback.message.edit_text(text, reply_markup=keyboard, parse_mode='HTML')
 
     async def cmd_chat(self, message: Message, state: FSMContext):
         """Команда /chat - начать разговор с AI-коучем"""

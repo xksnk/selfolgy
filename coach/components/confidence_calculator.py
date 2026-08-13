@@ -82,8 +82,14 @@ class ConfidenceCalculator:
         if not big_five:
             return 0.3  # Низкая уверенность без данных
 
-        # Проверяем полноту Big Five
-        completeness = len([v for v in big_five.values() if v is not None]) / 5.0
+        # Проверяем полноту Big Five (поддержка dict и float форматов)
+        def _has_value(v):
+            if v is None:
+                return False
+            if isinstance(v, dict):
+                return v.get("score") is not None
+            return True
+        completeness = len([v for v in big_five.values() if _has_value(v)]) / 5.0
 
         # Проверяем, есть ли траектория
         has_trajectory = bool(user_context.get('personality_profile', {}).get('trajectory_insights'))

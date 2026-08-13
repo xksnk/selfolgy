@@ -9,10 +9,14 @@ Program Flow Handlers Mixin - извлечено из selfology_controller.py
 """
 
 import logging
+from pathlib import Path
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 
+import os
 from selfology_bot.bot.states import OnboardingStates
+
+ADMIN_USER_ID = os.getenv("ADMIN_USER_ID", "")
 
 logger = logging.getLogger(__name__)
 
@@ -69,12 +73,17 @@ class ProgramHandlersMixin:
                 )
                 return
 
-            # Формируем список кнопок для каждого кластера
+            # Сохраняем mapping индекс→cluster_id в FSM state
+            # (cluster_id может быть >64 байт — лимит Telegram callback_data)
+            cluster_map = {str(i): c['cluster_id'] for i, c in enumerate(unfinished)}
+            await state.update_data(cluster_map=cluster_map)
+
+            # Формируем кнопки с коротким индексом
             buttons = []
-            for c in unfinished:
+            for i, c in enumerate(unfinished):
                 buttons.append([InlineKeyboardButton(
                     text=f"📦 {c['cluster_name']} ({c['questions_answered']}/{c['total_questions']})",
-                    callback_data=f"continue_cluster:{c['cluster_id']}"
+                    callback_data=f"continue_cluster:{i}"
                 )])
 
             buttons.append([InlineKeyboardButton(text="◀️ Назад", callback_data="back_to_mode_selection")])
@@ -87,13 +96,19 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error in mode_finish for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_continue_cluster(self, callback: CallbackQuery, state: FSMContext):
         """Продолжить выбранный незаконченный кластер"""
 
         telegram_id = str(callback.from_user.id)
-        cluster_id = callback.data.split(":")[1]
+        idx = callback.data.split(":")[1]
+
+        # Восстанавливаем cluster_id из mapping в FSM state
+        data = await state.get_data()
+        cluster_map = data.get('cluster_map', {})
+        cluster_id = cluster_map.get(idx, idx)  # fallback на прямой ID для совместимости
+
         logger.info(f"▶️ Continue cluster {cluster_id} by user {telegram_id}")
 
         try:
@@ -128,7 +143,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error continuing cluster for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_continue_next_cluster(self, callback: CallbackQuery, state: FSMContext):
         """Продолжить со следующим кластером"""
@@ -177,7 +192,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error continuing to next cluster for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_pause_cluster(self, callback: CallbackQuery, state: FSMContext):
         """Поставить кластер на паузу"""
@@ -206,7 +221,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error pausing cluster for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_continue_session(self, callback: CallbackQuery, state: FSMContext):
         """Продолжить существующую сессию"""
@@ -275,7 +290,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error continuing session for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def _show_program_question(
         self,
@@ -288,7 +303,7 @@ class ProgramHandlersMixin:
         """Показать вопрос из программы с информацией о блоке"""
 
         telegram_id = str(target.from_user.id)
-        is_admin = telegram_id == "98005572"
+        is_admin = telegram_id == ADMIN_USER_ID
 
         # Формируем информацию о блоке
         block_name = block_info.get('name', 'Блок')
@@ -399,7 +414,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error processing program answer from {telegram_id}: {e}")
-            await message.answer(f"❌ Ошибка: {e}", parse_mode='HTML')
+            await message.answer("Произошла ошибка. Попробуйте позже или напишите /start", parse_mode='HTML')
 
     async def _show_block_transition(self, user_id: int, program_id: str, next_block: dict, target):
         """Показать сообщение о переходе к следующему блоку"""
@@ -486,7 +501,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error continuing program block for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     async def callback_pause_program(self, callback: CallbackQuery, state: FSMContext):
         """Поставить программу на паузу"""
@@ -554,7 +569,7 @@ class ProgramHandlersMixin:
 
         except Exception as e:
             logger.error(f"❌ Error skipping program question for {telegram_id}: {e}")
-            await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+            await callback.answer("Произошла ошибка. Попробуйте позже.", show_alert=True)
 
     # ═══════════════════════════════════════════════════════════════════════════
 
@@ -585,7 +600,7 @@ class ProgramHandlersMixin:
                 capture_output=True,
                 text=True,
                 timeout=300,  # 5 минут максимум
-                cwd="/home/ksnk/n8n-enterprise/projects/selfology"
+                cwd=str(Path(__file__).parent.parent.parent.parent)
             )
 
             if result.returncode == 0:

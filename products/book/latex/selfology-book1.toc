@@ -1,32 +1,32 @@
 \xpginauxfiletrue 
 \selectlanguage *{russian}
-\contentsline {chapter}{Подумать о~жизни}{5}{}%
-\contentsline {chapter}{Подумать о~карьере или бизнесе}{14}{}%
-\contentsline {chapter}{Задуматься о~здоровье}{21}{}%
-\contentsline {chapter}{Изучить себя}{27}{}%
-\contentsline {chapter}{Улучшить эмоциональное состояние}{34}{}%
-\contentsline {chapter}{Перебрать цели}{41}{}%
-\contentsline {chapter}{Мечтатели}{48}{}%
-\contentsline {chapter}{Рефлексия}{55}{}%
-\contentsline {chapter}{3 кита очищения}{60}{}%
-\contentsline {chapter}{Ресурс}{65}{}%
-\contentsline {chapter}{Границы личности}{71}{}%
-\contentsline {chapter}{Работа со страхами}{80}{}%
-\contentsline {chapter}{Разобраться в~отношениях}{90}{}%
-\contentsline {chapter}{Выгорание Ресурс}{100}{}%
-\contentsline {chapter}{Исцеление прошлого}{108}{}%
-\contentsline {chapter}{Тело и~эмоции}{118}{}%
-\contentsline {chapter}{Деньги и~самоценность}{125}{}%
-\contentsline {chapter}{Кризис 27 / 45}{134}{}%
-\contentsline {chapter}{AI-тревожность и~будущее работы}{142}{}%
-\contentsline {chapter}{Инфо-ожирение}{150}{}%
-\contentsline {chapter}{Выученная беспомощность 2.0}{159}{}%
-\contentsline {chapter}{Паразоциальная зависимость}{168}{}%
-\contentsline {chapter}{Гибридная жизнь --- работа на~«удалёнке»}{176}{}%
-\contentsline {chapter}{Аутентичность vs Алгоритмы}{185}{}%
-\contentsline {chapter}{Эко-вина и~климат-тревога}{194}{}%
-\contentsline {chapter}{Синдром самозванца в~эпоху LinkedIn}{202}{}%
-\contentsline {chapter}{Воскресная тревога}{209}{}%
-\contentsline {chapter}{Родительская вина за~экранное время}{214}{}%
-\contentsline {chapter}{Криптовалютное FOMO}{220}{}%
+\contentsline {chapter}{Подумать о~жизни}{6}{}%
+\contentsline {chapter}{Подумать о~карьере или бизнесе}{15}{}%
+\contentsline {chapter}{Задуматься о~здоровье}{22}{}%
+\contentsline {chapter}{Изучить себя}{28}{}%
+\contentsline {chapter}{Улучшить эмоциональное состояние}{35}{}%
+\contentsline {chapter}{Перебрать цели}{42}{}%
+\contentsline {chapter}{Мечтатели}{49}{}%
+\contentsline {chapter}{Рефлексия}{56}{}%
+\contentsline {chapter}{3 кита очищения}{61}{}%
+\contentsline {chapter}{Ресурс}{66}{}%
+\contentsline {chapter}{Границы личности}{72}{}%
+\contentsline {chapter}{Работа со страхами}{81}{}%
+\contentsline {chapter}{Разобраться в~отношениях}{91}{}%
+\contentsline {chapter}{Выгорание Ресурс}{101}{}%
+\contentsline {chapter}{Исцеление прошлого}{109}{}%
+\contentsline {chapter}{Тело и~эмоции}{119}{}%
+\contentsline {chapter}{Деньги и~самоценность}{126}{}%
+\contentsline {chapter}{Кризис 27 / 45}{135}{}%
+\contentsline {chapter}{AI-тревожность и~будущее работы}{143}{}%
+\contentsline {chapter}{Инфо-ожирение}{151}{}%
+\contentsline {chapter}{Выученная беспомощность 2.0}{160}{}%
+\contentsline {chapter}{Паразоциальная зависимость}{169}{}%
+\contentsline {chapter}{Гибридная жизнь --- работа на~«удалёнке»}{177}{}%
+\contentsline {chapter}{Аутентичность vs Алгоритмы}{186}{}%
+\contentsline {chapter}{Эко-вина и~климат-тревога}{195}{}%
+\contentsline {chapter}{Синдром самозванца в~эпоху LinkedIn}{203}{}%
+\contentsline {chapter}{Воскресная тревога}{210}{}%
+\contentsline {chapter}{Родительская вина за~экранное время}{215}{}%
+\contentsline {chapter}{Криптовалютное FOMO}{221}{}%
 \xpginauxfilefalse 

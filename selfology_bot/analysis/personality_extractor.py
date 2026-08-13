@@ -266,15 +266,27 @@ class PersonalityExtractor:
 
             # Мониторинг prefix caching
             usage = response.usage
+            cached = 0
             if usage and hasattr(usage, 'prompt_tokens_details') and usage.prompt_tokens_details:
                 cached = getattr(usage.prompt_tokens_details, 'cached_tokens', 0) or 0
                 if cached:
                     logger.info(f"✅ OpenAI extraction: {cached} cached tokens")
 
+            # Beta мониторинг
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            record_ai_call(
+                "personality_extractor", "gpt-4o",
+                tokens_in=getattr(usage, 'prompt_tokens', 0) or 0,
+                tokens_out=getattr(usage, 'completion_tokens', 0) or 0,
+                cached=cached,
+            )
+
             logger.info("✅ OpenAI extraction successful")
             return extracted
 
         except Exception as e:
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            record_ai_call("personality_extractor", "gpt-4o", success=False, error=str(e)[:500])
             logger.error(f"❌ OpenAI extraction failed: {e}")
             return self._empty_extraction()
 

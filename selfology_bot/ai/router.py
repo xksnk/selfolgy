@@ -3,6 +3,8 @@ from typing import Optional, Dict, Any
 from dataclasses import dataclass
 import re
 
+from core.ai_models import DEFAULT_SONNET, DEFAULT_OPUS  # SSOT
+
 
 class TaskComplexity(Enum):
     SIMPLE = "simple"           # Validation, categorization, simple responses
@@ -12,8 +14,9 @@ class TaskComplexity(Enum):
 
 class AIModel(Enum):
     GPT_4O_MINI = "gpt-4o-mini"
-    GPT_4 = "gpt-4"
-    CLAUDE_SONNET = "claude-3-5-sonnet-20241022"
+    GPT_4 = "gpt-4o"
+    CLAUDE_SONNET = DEFAULT_SONNET
+    CLAUDE_OPUS = DEFAULT_OPUS
 
 
 @dataclass

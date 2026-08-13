@@ -16,6 +16,7 @@
 """
 
 import json
+from core.ai_models import DEFAULT_SONNET  # SSOT
 import os
 import sys
 import argparse
@@ -59,7 +60,7 @@ class TranslationResult:
     validation_notes: str = ''
 
 
-def call_claude(prompt: str, model: str = 'claude-sonnet-4-20250514', max_tokens: int = 1024) -> str:
+def call_claude(prompt: str, model: str = DEFAULT_SONNET, max_tokens: int = 1024) -> str:
     """Вызов Claude API"""
     response = claude_client.messages.create(
         model=model,
@@ -122,7 +123,7 @@ def agent_cultural_analyst(program_name: str, cluster: dict) -> str:
         questions=questions_text
     )
 
-    return call_claude(prompt, model='claude-sonnet-4-20250514')
+    return call_claude(prompt, model='claude-sonnet-4-6')
 
 
 # ============================================
@@ -177,7 +178,7 @@ def agent_translator(text_ru: str, program_name: str, cluster_name: str,
     )
 
     # Используем Opus для качества
-    response = call_claude(prompt, model='claude-sonnet-4-20250514', max_tokens=512)
+    response = call_claude(prompt, model='claude-sonnet-4-6', max_tokens=512)
 
     # Парсим ответ
     en_text = ''
@@ -239,7 +240,7 @@ def agent_validator(text_ru: str, text_en: str, text_es: str,
         cluster_name=cluster_name
     )
 
-    response = call_claude(prompt, model='claude-sonnet-4-20250514')
+    response = call_claude(prompt, model='claude-sonnet-4-6')
 
     result = {
         'en_ok': True,
@@ -493,7 +494,7 @@ NAME_ES: [перевод названия]
 DESC_EN: [перевод описания]
 DESC_ES: [перевод описания]
 """
-    response = call_claude(prompt, model='claude-sonnet-4-20250514')
+    response = call_claude(prompt, model='claude-sonnet-4-6')
 
     result = {'name_en': '', 'name_es': '', 'description_en': '', 'description_es': ''}
     for line in response.split('\n'):
@@ -520,7 +521,7 @@ def translate_program_name(name_ru: str) -> dict:
 EN: [перевод]
 ES: [перевод]
 """
-    response = call_claude(prompt, model='claude-sonnet-4-20250514')
+    response = call_claude(prompt, model='claude-sonnet-4-6')
 
     result = {'en': '', 'es': ''}
     for line in response.split('\n'):

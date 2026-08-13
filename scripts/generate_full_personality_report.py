@@ -8,6 +8,7 @@
 4. Оригинальные ответы пользователя
 """
 
+import os
 import asyncio
 import logging
 import sys
@@ -42,7 +43,7 @@ async def generate_personality_report(user_id: int):
         host="localhost",
         port=5432,
         user="n8n",
-        password="sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=",
+        password=os.getenv("DB_PASSWORD", ""),
         database="n8n"
     )
     await db_service.initialize()

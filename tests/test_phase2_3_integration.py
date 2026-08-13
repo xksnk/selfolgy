@@ -10,7 +10,7 @@
 - Vector Storytelling
 """
 import sys
-sys.path.append('/home/ksnk/n8n-enterprise/projects/selfology')
+sys.path.append('/home/ksnk/platforms/selfology-bot')
 
 from coach.components.enhanced_ai_router import EnhancedAIRouter
 from coach.components.adaptive_communication_style import AdaptiveCommunicationStyle
@@ -34,17 +34,17 @@ def test_enhanced_router():
         'depth_level': 'SHADOW'
     }
     model = router.route(crisis_context)
-    assert model == 'claude-3-5-sonnet', f"Expected claude-3-5-sonnet, got {model}"
+    assert model == 'claude-opus-4-6', f"Expected claude-opus-4-6, got {model}"
     print(f"  ✅ Crisis → {model}")
 
-    # Test simple chat → GPT-4o-mini
+    # Test simple chat → Claude Sonnet 4.6
     simple_context = {
         'message': 'Привет, как дела?',
         'crisis_detected': False,
         'existential_question': False
     }
     model = router.route(simple_context)
-    assert model == 'gpt-4o-mini', f"Expected gpt-4o-mini, got {model}"
+    assert model == 'claude-sonnet-4-6', f"Expected claude-sonnet-4-6, got {model}"
     print(f"  ✅ Simple → {model}")
 
     print("  ✅ Enhanced Router работает корректно")

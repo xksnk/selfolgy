@@ -18,6 +18,11 @@ from .analysis_config import AnalysisConfig
 from .analysis_templates import AnalysisTemplates
 from .ai_model_router import AIModelRouter
 from .trait_extractor import TraitExtractor
+from .personality_helpers import (
+    determine_personality_archetype, infer_communication_style,
+    infer_energy_pattern, estimate_user_energy,
+    get_domain_description, detect_special_situations
+)
 
 # AI clients
 try:
@@ -33,6 +38,164 @@ except ImportError:
     ANTHROPIC_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+
+
+# Статическая часть system prompt — одинаковая для ВСЕХ анализов ответов.
+# Кешируется OpenAI prefix caching (>1024 tokens) и Anthropic cache_control.
+STATIC_ANALYSIS_SYSTEM_PROMPT = """Ты — опытный психолог-аналитик с 20-летним клиническим опытом.
+Специализация: глубинная работа с личностью, юнгианский анализ, КПТ.
+
+## ПРИНЦИПЫ АНАЛИЗА
+
+- Никогда не ставь диагнозы — только описывай паттерны и состояния
+- Фокус на ресурсах и сильных сторонах человека, не только на проблемах
+- Уважение психологических границ и безопасности
+- Извлекай КОНКРЕТИКУ из ответа, не абстракции
+- Используй ТОЧНЫЕ СЛОВА пользователя при описании паттернов
+
+## КОНТЕКСТ СИСТЕМЫ
+
+Это часть процесса онбординга в AI-коучинг-платформе Selfology.me.
+Пользователь добровольно отвечает на вопросы для самопознания.
+Цель: создать точный психологический профиль для персонализации AI-коучинга.
+Каждый ответ — штрих в портрете личности. Анализируй глубоко, но бережно.
+
+## МОДЕЛЬ АНАЛИЗА
+
+Для каждого ответа оценивай:
+
+1. ЭМОЦИОНАЛЬНЫЙ ЛАНДШАФТ — какие эмоции проявляются (явные и скрытые)?
+2. ПАТТЕРНЫ МЫШЛЕНИЯ — как структурирует мысли (логично/образно/хаотично)?
+3. ЗАЩИТНЫЕ МЕХАНИЗМЫ — рационализация, проекция, отрицание, интеллектуализация?
+4. РЕСУРСЫ И СИЛЫ — какие сильные стороны проявляются?
+5. НАПРАВЛЕНИЕ РОСТА — к чему движется, какой следующий шаг?
+
+## BIG FIVE ТРЕЙТЫ
+
+Оценивай каждый ответ по 5 шкалам (0.0—1.0):
+- openness: открытость опыту (любопытство, креативность, готовность к новому)
+  Высокий (>0.7): любит пробовать новое, абстрактное мышление, воображение
+  Низкий (<0.3): предпочитает привычное, практичен, конкретен
+- conscientiousness: добросовестность (организованность, дисциплина, планирование)
+  Высокий: структурирует, следует плану, ответственен, доводит до конца
+  Низкий: спонтанен, гибок, откладывает, плывёт по течению
+- extraversion: экстраверсия (общительность, энергия от людей, инициативность)
+  Высокий: энергичен от общения, лидер, инициативен, заметен
+  Низкий: предпочитает одиночество, наблюдает, думает прежде чем говорить
+- agreeableness: доброжелательность (эмпатия, сотрудничество, доверие)
+  Высокий: заботлив, избегает конфликтов, доверяет людям
+  Низкий: конкурентен, скептичен, прямолинеен, ставит свои интересы
+- neuroticism: нейротизм (тревожность, эмоциональная нестабильность, стресс)
+  Высокий: тревожен, чувствителен к стрессу, перепады настроения
+  Низкий: эмоционально стабилен, спокоен, устойчив к стрессу
+
+## ДОМЕНЫ ВОПРОСОВ (9 психологических областей)
+
+- IDENTITY: самоопределение, кто я, роли в жизни
+- RELATIONSHIPS: отношения, привязанность, конфликты, близость
+- CAREER: работа, профессия, карьерные цели, самореализация
+- HEALTH: физическое и ментальное здоровье, привычки, энергия
+- VALUES: ценности, убеждения, мировоззрение, этика
+- EMOTIONS: эмоциональная жизнь, чувства, реакции, регуляция
+- MOTIVATION: драйверы, цели, мечты, прокрастинация
+- GROWTH: развитие, обучение, зона комфорта, трансформация
+- LIFESTYLE: образ жизни, привычки, распорядок, баланс
+
+## КРИЗИС-ДЕТЕКЦИЯ
+
+Если в ответе есть признаки суицидальных мыслей, самоповреждения или насилия — ОБЯЗАТЕЛЬНО отметь:
+- "crisis_detected": true
+- "crisis_type": "suicidal/self_harm/violence/abuse"
+Это КРИТИЧЕСКИ ВАЖНО. Лучше false positive, чем пропустить реальную опасность.
+
+## ФОРМАТ
+
+Отвечай СТРОГО в JSON формате. Никакого текста вне JSON.
+Все числовые значения — float от 0.0 до 1.0.
+Все текстовые поля — на русском языке.
+Инсайты и паттерны — конкретные, основанные на точных словах пользователя."""
+
+
+# JSON Schema для Structured Outputs (strict: true → 0% ошибок парсинга)
+ANALYSIS_JSON_SCHEMA = {
+    "name": "psychological_analysis",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "required": ["core_analysis", "traits", "meta_assessment", "recommendations"],
+        "additionalProperties": False,
+        "properties": {
+            "core_analysis": {
+                "type": "object",
+                "required": ["emotional_state", "insights"],
+                "additionalProperties": False,
+                "properties": {
+                    "emotional_state": {
+                        "type": "object",
+                        "required": ["primary", "valence", "arousal"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "primary": {"type": "string"},
+                            "valence": {"type": "number"},
+                            "arousal": {"type": "number"},
+                        },
+                    },
+                    "insights": {
+                        "type": "object",
+                        "required": ["main", "patterns", "resources", "growth_edge"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "main": {"type": "string"},
+                            "patterns": {"type": "array", "items": {"type": "string"}},
+                            "resources": {"type": "array", "items": {"type": "string"}},
+                            "growth_edge": {"type": "string"},
+                        },
+                    },
+                },
+            },
+            "traits": {
+                "type": "object",
+                "required": ["big_five"],
+                "additionalProperties": False,
+                "properties": {
+                    "big_five": {
+                        "type": "object",
+                        "required": ["openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "openness": {"type": "number"},
+                            "conscientiousness": {"type": "number"},
+                            "extraversion": {"type": "number"},
+                            "agreeableness": {"type": "number"},
+                            "neuroticism": {"type": "number"},
+                        },
+                    },
+                },
+            },
+            "meta_assessment": {
+                "type": "object",
+                "required": ["answer_authenticity", "depth_of_reflection", "fatigue_indicators", "crisis_detected"],
+                "additionalProperties": False,
+                "properties": {
+                    "answer_authenticity": {"type": "number"},
+                    "depth_of_reflection": {"type": "number"},
+                    "fatigue_indicators": {"type": "number"},
+                    "crisis_detected": {"type": "boolean"},
+                },
+            },
+            "recommendations": {
+                "type": "object",
+                "required": ["energy_state", "suggested_approach"],
+                "additionalProperties": False,
+                "properties": {
+                    "energy_state": {"type": "string"},
+                    "suggested_approach": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
 
 class AnswerAnalyzer:
     """
@@ -194,60 +357,41 @@ class AnswerAnalyzer:
             "time_of_day": datetime.now().hour,
             "user_answer": user_answer,  # Для анализа
             
-            # Из метаданных вопроса
-            "question_domain": question_data["classification"]["domain"],
-            "question_depth": question_data["classification"]["depth_level"],
-            "question_energy": question_data["classification"]["energy_dynamic"],
-            "question_complexity": question_data["psychology"]["complexity"],
-            "question_emotional_weight": question_data["psychology"]["emotional_weight"],
-            "question_insight_potential": question_data["psychology"]["insight_potential"]
+            # Из метаданных вопроса (safe access — не все вопросы имеют classification)
+            "question_domain": question_data.get("classification", {}).get("domain", "unknown"),
+            "question_depth": question_data.get("classification", {}).get("depth_level", "CONSCIOUS"),
+            "question_energy": question_data.get("classification", {}).get("energy_dynamic", "NEUTRAL"),
+            "question_complexity": question_data.get("psychology", {}).get("complexity", 3),
+            "question_emotional_weight": question_data.get("psychology", {}).get("emotional_weight", 2),
+            "question_insight_potential": question_data.get("psychology", {}).get("insight_potential", 3)
         })
         
         # Определяем уровень доверия на основе прогресса
         question_number = enriched.get("question_number", 1)
         enriched["trust_level"] = min(1.0, 0.2 + (question_number / 30.0) * 0.8)
-        
+
         # Оцениваем энергию пользователя
-        enriched["energy_level"] = self._estimate_user_energy(enriched)
-        
+        enriched["energy_level"] = estimate_user_energy(enriched)
+
+        # Текущий профиль Big Five (если передан из pipeline)
+        current_traits = user_context.get("current_big_five", {})
+        if current_traits:
+            enriched["current_personality_profile"] = current_traits
+
         return enriched
     
     def _detect_special_situations(self, user_answer: str, context: Dict[str, Any]) -> Optional[str]:
-        """
-        Детекция особых ситуаций требующих специального подхода
-        
-        Returns:
-            "crisis" | "breakthrough" | "resistance" | None
-        """
-        
-        answer_lower = user_answer.lower()
-        
-        # Детекция кризиса
-        crisis_keywords = self.config.SAFETY_RULES["crisis_keywords"]
-        if any(keyword in answer_lower for keyword in crisis_keywords):
-            logger.warning(f"🚨 Crisis indicators detected in answer")
-            return "crisis"
-        
-        # Детекция прорыва (по признакам в ответе)
-        breakthrough_indicators = [
-            "понял", "осознал", "прорыв", "инсайт", "вдруг понял",
-            "теперь вижу", "открылось", "стало ясно"
-        ]
-        if (any(indicator in answer_lower for indicator in breakthrough_indicators) and
-            len(user_answer) > 100):
-            logger.info(f"🌟 Breakthrough moment detected")
-            return "breakthrough"
-        
-        # Детекция сопротивления  
-        resistance_indicators = [
-            "не хочу", "не буду", "глупый вопрос", "не понимаю зачем",
-            "какая разница", "не важно", "без понятия"
-        ]
-        if any(indicator in answer_lower for indicator in resistance_indicators):
-            logger.info(f"🛡️ Resistance detected")
-            return "resistance"
-        
-        return None
+        """Детекция особых ситуаций (делегирует в personality_helpers)"""
+        result = detect_special_situations(
+            user_answer, self.config.SAFETY_RULES["crisis_keywords"]
+        )
+        if result == "crisis":
+            logger.warning("🚨 Crisis indicators detected in answer")
+        elif result == "breakthrough":
+            logger.info("🌟 Breakthrough moment detected")
+        elif result == "resistance":
+            logger.info("🛡️ Resistance detected")
+        return result
     
     async def _get_ai_analysis(
         self,
@@ -304,27 +448,33 @@ class AnswerAnalyzer:
         """Построить промпт для AI модели"""
         
         # Базовый контекст для промпта
+        classification = question_data.get("classification", {})
+        psychology = question_data.get("psychology", {})
+
         prompt_context = {
-            "question_text": question_data["text"],
-            "domain": question_data["classification"]["domain"], 
-            "depth_level": question_data["classification"]["depth_level"],
-            "energy_dynamic": question_data["classification"]["energy_dynamic"],
-            "complexity": question_data["psychology"]["complexity"],
-            "emotional_weight": question_data["psychology"]["emotional_weight"],
-            "insight_potential": question_data["psychology"]["insight_potential"],
-            "trust_requirement": question_data["psychology"]["trust_requirement"],
-            "safety_level": question_data["psychology"]["safety_level"],
-            
+            "question_text": question_data.get("text", ""),
+            "domain": classification.get("domain", "unknown"),
+            "depth_level": classification.get("depth_level", "CONSCIOUS"),
+            "energy_dynamic": classification.get("energy_dynamic", "NEUTRAL"),
+            "complexity": psychology.get("complexity", 3),
+            "emotional_weight": psychology.get("emotional_weight", 2),
+            "insight_potential": psychology.get("insight_potential", 3),
+            "trust_requirement": psychology.get("trust_requirement", 3),
+            "safety_level": psychology.get("safety_level", 4),
+
             "user_answer": user_answer,
             "question_number": context.get("question_number", 1),
             "response_time_seconds": context.get("response_time_seconds", 30),
             "answer_length": len(user_answer),
             "time_of_day": context.get("time_of_day", datetime.now().hour),
             "current_timestamp": datetime.now().isoformat(),
-            
+
             # Дополнительная информация
-            "domain_description": self._get_domain_description(question_data["classification"]["domain"]),
-            "previous_domains": context.get("previous_domains", [])
+            "domain_description": get_domain_description(classification.get("domain", "unknown")),
+            "previous_domains": context.get("previous_domains", []),
+
+            # Текущий профиль для grounding (Фаза 2)
+            "current_personality_profile": context.get("current_personality_profile", {}),
         }
         
         # Выбираем тип анализа
@@ -332,47 +482,82 @@ class AnswerAnalyzer:
             analysis_type = special_situation  # crisis, breakthrough, resistance
         else:
             analysis_type = "standard"
-        
+
         # Получаем промпт из templates
         if special_situation in ["crisis", "breakthrough", "resistance"]:
             prompt = self.templates.get_prompt_for_model(model_name, special_situation, prompt_context)
         else:
             prompt = self.templates.get_depth_prompt(analysis_depth, prompt_context)
-        
+
+        # Добавляем текущий профиль в промпт (Фаза 2: grounding)
+        current_profile = context.get("current_personality_profile", {})
+        if current_profile:
+            profile_block = self._format_profile_for_prompt(current_profile)
+            prompt = prompt + "\n\n" + profile_block
+
         return prompt
+
+    def _format_profile_for_prompt(self, profile: Dict[str, Any]) -> str:
+        """Форматирование текущего профиля для добавления в AI промпт"""
+
+        lines = ["ТЕКУЩИЙ ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ (учитывай при анализе):"]
+
+        # Big Five или другие трейты из профиля
+        if isinstance(profile, dict):
+            for key, value in profile.items():
+                if isinstance(value, (int, float)):
+                    lines.append(f"  {key}: {value:.2f}")
+                elif isinstance(value, dict) and "score" in value:
+                    lines.append(f"  {key}: {value['score']:.2f} (confidence: {value.get('confidence', '?')})")
+                elif isinstance(value, str) and len(value) < 200:
+                    lines.append(f"  {key}: {value}")
+
+        lines.append("")
+        lines.append("ИНСТРУКЦИЯ: Оцени, подтверждает ли этот ответ текущий профиль, ")
+        lines.append("корректирует его, или раскрывает новые аспекты личности.")
+
+        return "\n".join(lines)
     
     async def _call_ai_api(self, model_name: str, prompt: str, model_config: Dict[str, Any]) -> str:
         """
-        Вызов AI API (реальный OpenAI/Anthropic)
+        Вызов AI API с prompt caching.
 
-        Args:
-            model_name: Название модели (gpt-4o, gpt-4o-mini, claude-3.5-sonnet)
-            prompt: Промпт для анализа
-            model_config: Конфигурация модели (timeout, temperature, etc.)
-
-        Returns:
-            JSON строка с анализом от AI
+        System prompt = STATIC_ANALYSIS_SYSTEM_PROMPT (~1100 токенов) —
+        кешируется Anthropic cache_control и OpenAI prefix caching.
         """
-
         start_time = datetime.now()
 
         try:
             if model_name == "claude-3.5-sonnet":
-                # Anthropic Claude
+                # Anthropic Claude с cache_control
                 if not self.anthropic_client:
                     raise ValueError("Anthropic client not initialized - check ANTHROPIC_API_KEY")
 
                 response = await self.anthropic_client.messages.create(
-                    model="claude-3-5-sonnet-20241022",
+                    model="claude-sonnet-4-6",
                     max_tokens=model_config.get("max_tokens", 2000),
                     temperature=model_config.get("temperature", 0.7),
-                    messages=[{"role": "user", "content": prompt}]
+                    system=[
+                        {
+                            "type": "text",
+                            "text": STATIC_ANALYSIS_SYSTEM_PROMPT,
+                            "cache_control": {"type": "ephemeral"},
+                        },
+                    ],
+                    messages=[{"role": "user", "content": prompt}],
                 )
 
                 ai_response = response.content[0].text
 
+                # Мониторинг Anthropic caching
+                if hasattr(response, 'usage') and response.usage:
+                    cache_read = getattr(response.usage, 'cache_read_input_tokens', 0) or 0
+                    cache_create = getattr(response.usage, 'cache_creation_input_tokens', 0) or 0
+                    if cache_read or cache_create:
+                        logger.info(f"Anthropic analysis cache: read={cache_read}, write={cache_create}")
+
             elif model_name in ["gpt-4o", "gpt-4o-mini"]:
-                # OpenAI GPT
+                # OpenAI с prefix caching (static system prompt >1024 tokens)
                 if not self.openai_client:
                     raise ValueError("OpenAI client not initialized - check OPENAI_API_KEY")
 
@@ -381,33 +566,52 @@ class AnswerAnalyzer:
                     messages=[
                         {
                             "role": "system",
-                            "content": "Ты профессиональный психолог-аналитик. Возвращай ТОЛЬКО валидный JSON без дополнительного текста."
+                            "content": STATIC_ANALYSIS_SYSTEM_PROMPT,
                         },
                         {
                             "role": "user",
-                            "content": prompt
-                        }
+                            "content": prompt,
+                        },
                     ],
                     temperature=model_config.get("temperature", 0.7),
                     max_tokens=model_config.get("max_tokens", 2000),
-                    response_format={"type": "json_object"}  # Гарантированный JSON
+                    response_format={"type": "json_schema", "json_schema": ANALYSIS_JSON_SCHEMA},
                 )
 
                 ai_response = response.choices[0].message.content
 
+                # Мониторинг OpenAI prefix caching
+                usage = response.usage
+                if usage and hasattr(usage, 'prompt_tokens_details') and usage.prompt_tokens_details:
+                    cached = getattr(usage.prompt_tokens_details, 'cached_tokens', 0) or 0
+                    if cached:
+                        logger.info(f"OpenAI analysis cache: {cached}/{usage.prompt_tokens} tokens")
+
             else:
                 raise ValueError(f"Unknown model: {model_name}")
 
-            # Измеряем время
             processing_time = (datetime.now() - start_time).total_seconds() * 1000
-
             logger.info(f"🤖 AI analysis completed using {model_name} in {processing_time:.0f}ms")
+
+            # Beta мониторинг
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            _tokens_in = getattr(response, 'usage', None)
+            if _tokens_in:
+                _in = getattr(_tokens_in, 'input_tokens', 0) or getattr(_tokens_in, 'prompt_tokens', 0) or 0
+                _out = getattr(_tokens_in, 'output_tokens', 0) or getattr(_tokens_in, 'completion_tokens', 0) or 0
+            else:
+                _in, _out = 0, 0
+            record_ai_call("answer_analyzer", model_name, tokens_in=_in, tokens_out=_out,
+                           duration_ms=processing_time)
 
             return ai_response
 
         except Exception as e:
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            _err_dur = (datetime.now() - start_time).total_seconds() * 1000 if start_time else 0
+            record_ai_call("answer_analyzer", model_name, success=False,
+                           duration_ms=_err_dur, error=str(e)[:500])
             logger.error(f"❌ AI API call failed for {model_name}: {e}")
-            # Fallback на упрощенный анализ
             raise
     
     def _parse_and_validate_ai_response(self, ai_response: str, model_name: str) -> Dict[str, Any]:
@@ -444,13 +648,16 @@ class AnswerAnalyzer:
                 "big_five": {trait: 0.5 for trait in self.config.BIG_FIVE_TRAITS}
             }
         
-        # Валидируем Big Five значения
+        # Валидируем Big Five значения (считаем сколько зажато)
         big_five = parsed.get("traits", {}).get("big_five", {})
+        clamped_count = 0
         for trait in self.config.BIG_FIVE_TRAITS:
             if trait not in big_five or not (0 <= big_five[trait] <= 1):
                 big_five[trait] = 0.5
-        
+                clamped_count += 1
+
         parsed["_fixed_by_validator"] = True
+        parsed["_big_five_clamped_count"] = clamped_count
         return parsed
     
     def _build_final_analysis(
@@ -473,7 +680,7 @@ class AnswerAnalyzer:
                 "model_used": model_name,
                 "analysis_depth": analysis_depth,
                 "special_situation": special_situation,
-                "question_domain": question_data["classification"]["domain"],
+                "question_domain": question_data.get("classification", {}).get("domain", "unknown"),
                 "question_number": context.get("question_number", 1)
             },
             
@@ -493,7 +700,10 @@ class AnswerAnalyzer:
                 "trait_confidence": trait_analysis["assessment_metadata"]["confidence_scores"],
                 "overall_reliability": trait_analysis["assessment_metadata"]["reliability_indicators"]["overall_reliability"],
                 "data_completeness": self._assess_data_completeness(ai_analysis, trait_analysis),
-                "needs_validation": trait_analysis["assessment_metadata"]["reliability_indicators"]["needs_validation"]
+                "needs_validation": trait_analysis["assessment_metadata"]["reliability_indicators"]["needs_validation"],
+                # Beta monitoring: quality flags
+                "response_fixed": ai_analysis.get("_fixed_by_validator", False),
+                "big_five_clamped": ai_analysis.get("_big_five_clamped_count", 0),
             },
             
             # Рекомендации для роутера
@@ -529,7 +739,7 @@ class AnswerAnalyzer:
         traits = trait_analysis["traits"]["big_five"]
         
         # Определяем архетип личности
-        archetype = self._determine_personality_archetype(traits)
+        archetype = determine_personality_archetype(traits)
         
         # Уровень 1: Nano-summary (50 символов)
         dominant_traits = sorted(traits.items(), key=lambda x: x[1], reverse=True)[:2]
@@ -539,8 +749,8 @@ class AnswerAnalyzer:
         structured = {
             "archetype": archetype,
             "core_traits": [f"{trait}: {value:.2f}" for trait, value in dominant_traits[:3]],
-            "communication_style": self._infer_communication_style(traits, ai_analysis),
-            "energy_signature": self._infer_energy_pattern(context),
+            "communication_style": infer_communication_style(traits),
+            "energy_signature": infer_energy_pattern(context),
             "growth_edge": insights.get("growth_edge", "развитие самосознания")
         }
         
@@ -569,91 +779,7 @@ class AnswerAnalyzer:
             "embedding_prompt": embedding_prompt
         }
     
-    def _determine_personality_archetype(self, big_five_traits: Dict[str, float]) -> str:
-        """Определение архетипа личности на основе Big Five"""
-
-        o, c, e, a, n = [big_five_traits[trait] for trait in ["openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"]]
-
-        # Простая логика архетипов на основе доминирующих черт
-        if o > 0.7 and e < 0.5:
-            return "Мудрый Созерцатель"
-        elif o > 0.7 and e > 0.6:
-            return "Вдохновляющий Творец"
-        elif c > 0.7 and a > 0.6:
-            return "Надежный Организатор"
-        elif e > 0.7 and a > 0.6:
-            return "Теплый Коммуникатор"
-        elif o > 0.6 and c > 0.6:
-            return "Аналитический Исследователь"
-        elif a > 0.7:
-            return "Чуткий Помощник"
-        elif c > 0.6:
-            return "Целеустремленный Деятель"
-        elif e > 0.6:
-            return "Социальный Энтузиаст"
-        elif o > 0.6:
-            return "Ищущий Нового"
-        else:
-            return "Гармоничная Личность"
-
-    def _infer_communication_style(self, big_five_traits: Dict[str, float], ai_analysis: Dict[str, Any]) -> str:
-        """
-        Определение стиля коммуникации на основе черт личности
-
-        Args:
-            big_five_traits: Big Five черты личности
-            ai_analysis: Результат AI анализа
-
-        Returns:
-            Описание стиля коммуникации
-        """
-        e = big_five_traits.get("extraversion", 0.5)
-        a = big_five_traits.get("agreeableness", 0.5)
-        o = big_five_traits.get("openness", 0.5)
-        c = big_five_traits.get("conscientiousness", 0.5)
-
-        # Определяем стиль на основе комбинации черт
-        if e > 0.7 and a > 0.6:
-            return "открытый и эмпатичный, легко устанавливает контакт"
-        elif e > 0.7 and o > 0.6:
-            return "энергичный и творческий, вдохновляет собеседников"
-        elif e < 0.4 and o > 0.6:
-            return "вдумчивый и глубокий, предпочитает содержательные беседы"
-        elif c > 0.7 and a > 0.6:
-            return "структурированный и внимательный к деталям"
-        elif a > 0.7:
-            return "дипломатичный и чуткий, находит общий язык с разными людьми"
-        elif e > 0.6:
-            return "активный и общительный, легко включается в диалог"
-        elif o > 0.6:
-            return "любознательный и открытый новым идеям"
-        else:
-            return "сбалансированный и гибкий в общении"
-
-    def _infer_energy_pattern(self, context: Dict[str, Any]) -> str:
-        """
-        Определение энергетического паттерна пользователя
-
-        Args:
-            context: Контекст пользователя
-
-        Returns:
-            Описание энергетического паттерна
-        """
-        energy_level = context.get("energy_level", 0.5)
-        engagement = context.get("engagement_level", 0.5)
-        fatigue = context.get("fatigue_level", 0.0)
-
-        if fatigue > 0.6:
-            return "необходим отдых и восстановление"
-        elif energy_level > 0.7 and engagement > 0.7:
-            return "высокая энергия и вовлечённость"
-        elif energy_level > 0.6:
-            return "стабильная энергия"
-        elif energy_level < 0.4:
-            return "низкий уровень энергии, требуется поддержка"
-        else:
-            return "умеренная энергия"
+    # === Personality helpers → personality_helpers.py ===
     
     def _get_rule_based_analysis(self, user_answer: str, question_data: Dict, context: Dict) -> Dict[str, Any]:
         """Простой анализ без AI (последний fallback)"""
@@ -768,73 +894,6 @@ class AnswerAnalyzer:
         # Отправляем в роутер для статистики
         self.ai_router.track_usage(model_name, estimated_cost, quality_score, int(processing_time_ms))
 
-    def _estimate_user_energy(self, context: Dict[str, Any]) -> float:
-        """
-        Оценка энергетического уровня пользователя на основе контекста
-
-        Args:
-            context: Обогащенный контекст с данными о пользователе
-
-        Returns:
-            float от 0.0 до 1.0 (0.0 = низкая энергия, 1.0 = высокая)
-        """
-
-        energy_score = 0.5  # Базовая оценка
-
-        # 1. Анализ длины ответов (более длинные = выше энергия)
-        answer_length = context.get("answer_length", 50)
-        if answer_length > 200:
-            energy_score += 0.2
-        elif answer_length < 30:
-            energy_score -= 0.2
-
-        # 2. Анализ скорости ответов (быстрые = выше энергия)
-        response_time = context.get("response_time_seconds", 60)
-        if response_time < 30:
-            energy_score += 0.1
-        elif response_time > 120:
-            energy_score -= 0.1
-
-        # 3. Прогресс в онбординге (усталость накапливается)
-        question_number = context.get("question_number", 1)
-        fatigue_factor = min(0.3, question_number / 100)  # Max 0.3 усталости
-        energy_score -= fatigue_factor
-
-        # 4. Fatigue level из контекста
-        fatigue_level = context.get("fatigue_level", 0.0)
-        energy_score -= fatigue_level * 0.3
-
-        # Нормализуем в диапазон [0.0, 1.0]
-        return max(0.0, min(1.0, energy_score))
-
-    def _get_domain_description(self, domain: str) -> str:
-        """
-        Получить человекочитаемое описание психологического домена
-
-        Args:
-            domain: Код домена (IDENTITY, EMOTIONS, etc.)
-
-        Returns:
-            Описание домена на русском языке
-        """
-
-        domain_descriptions = {
-            "IDENTITY": "Идентичность и самопознание",
-            "EMOTIONS": "Эмоции и чувства",
-            "RELATIONSHIPS": "Отношения и связи",
-            "VALUES": "Ценности и убеждения",
-            "GOALS": "Цели и стремления",
-            "FEARS": "Страхи и опасения",
-            "GROWTH": "Рост и развитие",
-            "PAST": "Прошлое и опыт",
-            "FUTURE": "Будущее и мечты",
-            "WORK": "Работа и призвание",
-            "CREATIVITY": "Творчество и самовыражение",
-            "BODY": "Тело и здоровье",
-            "SPIRITUALITY": "Духовность и смыслы"
-        }
-
-        return domain_descriptions.get(domain, f"Домен: {domain}")
 
     async def _get_emergency_analysis(
         self,
@@ -898,7 +957,8 @@ class AnswerAnalyzer:
                 "model_used": "emergency_handler",
                 "processing_time_ms": 0,
                 "timestamp": datetime.now().isoformat(),
-                "special_situation": None
+                "special_situation": None,
+                "question_domain": question_data.get("classification", {}).get("domain", "unknown")
             },
 
             # Quality metadata

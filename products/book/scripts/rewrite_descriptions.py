@@ -10,6 +10,7 @@
 """
 
 import json
+from core.ai_models import DEFAULT_SONNET  # SSOT
 import argparse
 from pathlib import Path
 from datetime import datetime
@@ -30,7 +31,7 @@ import anthropic
 
 DATA_DIR = PROJECT_ROOT / "intelligent_question_core/data"
 V2_FILE = DATA_DIR / "selfology_programs_v2.json"
-MODEL = "claude-sonnet-4-20250514"
+MODEL = DEFAULT_SONNET  # SSOT
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # ПРОМПТ

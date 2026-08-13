@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Check onboarding sessions"""
 
+import os
 import asyncio
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 async def check_sessions():
-    DATABASE_URL = "postgresql+asyncpg://n8n:sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=@localhost:5432/n8n"
+    DATABASE_URL = f"postgresql+asyncpg://n8n:{os.getenv('DB_PASSWORD', '')}@localhost:5432/n8n"
 
     engine = create_async_engine(DATABASE_URL, echo=False)
     async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

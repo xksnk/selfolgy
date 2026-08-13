@@ -224,12 +224,12 @@ class CoachVectorDAO:
             insights = []
 
             for trait in traits:
-                # Получаем значения во времени
-                values = [
-                    point["big_five"].get(trait, 0.5)
-                    for point in trajectory
-                    if point.get("big_five")
-                ]
+                # Получаем значения во времени (Big Five может быть float или dict)
+                values = []
+                for point in trajectory:
+                    if point.get("big_five"):
+                        raw = point["big_five"].get(trait, 0.5)
+                        values.append(raw.get("score", 0.5) if isinstance(raw, dict) else raw)
 
                 if len(values) < 2:
                     continue

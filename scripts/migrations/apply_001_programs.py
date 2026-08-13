@@ -14,17 +14,18 @@
 
 import json
 import asyncio
+import os
 from pathlib import Path
 import asyncpg
 
 
 # Настройки подключения к БД (selfology)
 DB_CONFIG = {
-    'host': 'localhost',
-    'port': 5434,
-    'database': 'selfology',
-    'user': 'selfology_user',
-    'password': 'selfology_secure_2024'
+    'host': os.getenv('DB_HOST', 'localhost'),
+    'port': int(os.getenv('DB_PORT', '5434')),
+    'database': os.getenv('DB_NAME', 'selfology'),
+    'user': os.getenv('DB_USER', 'selfology_user'),
+    'password': os.getenv('DB_PASSWORD', ''),
 }
 
 # Пути к файлам

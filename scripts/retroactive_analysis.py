@@ -4,6 +4,7 @@
 Запускает полный анализ для всех ответов со статусом 'pending'
 """
 
+import os
 import asyncio
 import logging
 import sys
@@ -36,7 +37,7 @@ async def analyze_pending_answers(user_id: int = None):
         host="localhost",
         port=5432,
         user="n8n",
-        password="sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=",
+        password=os.getenv("DB_PASSWORD", ""),
         database="n8n"
     )
     await db_service.initialize()

@@ -61,7 +61,7 @@ class Config:
             host=os.getenv("DB_HOST", "localhost"),
             port=int(os.getenv("DB_PORT", 5432)),
             user=os.getenv("DB_USER", "n8n"),
-            password=os.getenv("DB_PASSWORD", "sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU="),
+            password=os.getenv("DB_PASSWORD", ""),
             database=os.getenv("DB_NAME", "n8n")
         )
         
@@ -83,13 +83,13 @@ class Config:
         
         # Telegram bot
         self.telegram = TelegramConfig(
-            bot_token=os.getenv("BOT_TOKEN", "8197893707:AAEbGC7r_4GGWXvgah-q-mLw5pp7YIxhK9g"),
+            bot_token=os.getenv("BOT_TOKEN", ""),
             webhook_url=os.getenv("WEBHOOK_URL"),
             webhook_path=os.getenv("WEBHOOK_PATH")
         )
         
-        # Question core path
-        self.question_core_path = str(Path(__file__).parent.parent / "intelligent_question_core/data/selfology_intelligent_core.json")
+        # Question core path — unified v3 с per-question метаданными
+        self.question_core_path = str(Path(__file__).parent.parent / "intelligent_question_core/data/selfology_unified_v3.json")
         
         # Service configuration
         self.services = {

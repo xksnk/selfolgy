@@ -2,6 +2,7 @@
 Тест исправления векторизации - проверяем что _save_breakthrough_moment работает
 """
 
+import os
 import asyncio
 import sys
 from pathlib import Path
@@ -29,7 +30,7 @@ async def test_vectorization():
         host="localhost",
         port=5432,
         user="n8n",
-        password="sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=",
+        password=os.getenv("DB_PASSWORD", ""),
         database="n8n"
     )
     await db_service.initialize()

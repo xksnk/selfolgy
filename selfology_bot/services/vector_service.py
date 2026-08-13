@@ -1,7 +1,10 @@
+import logging
 import uuid
 from datetime import datetime
 from typing import List, Dict, Any, Optional, Tuple
 from qdrant_client import AsyncQdrantClient
+
+logger = logging.getLogger(__name__)
 from qdrant_client.models import (
     VectorParams, Distance, CreateCollection, PointStruct, 
     UpdateStatus, SearchRequest, Filter, FieldCondition, MatchValue
@@ -57,25 +60,36 @@ class VectorService:
                         "memmap_threshold": 20000
                     }
                 )
-                print(f"Created collection: {collection_name}")
-                
+                logger.info(f"Created collection: {collection_name}")
+
             except Exception as e:
-                # Collection might already exist
-                print(f"Collection {collection_name} might already exist: {e}")
+                # Коллекция может уже существовать
+                logger.warning(f"Collection {collection_name} might already exist: {e}")
     
     async def generate_embedding(self, text: str) -> List[float]:
         """Generate embedding using OpenAI API"""
-        
+        import time as _time
+        _start = _time.monotonic()
         try:
             response = await self.openai_client.embeddings.create(
                 model=self.embedding_model,
                 input=text,
                 encoding_format="float"
             )
-            
+
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            _dur = (_time.monotonic() - _start) * 1000
+            _usage = getattr(response, 'usage', None)
+            record_ai_call("embeddings", self.embedding_model,
+                           tokens_in=getattr(_usage, 'total_tokens', 0) or 0,
+                           duration_ms=_dur)
+
             return response.data[0].embedding
-            
+
         except Exception as e:
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            record_ai_call("embeddings", self.embedding_model, success=False,
+                           duration_ms=(_time.monotonic() - _start) * 1000, error=str(e)[:500])
             raise Exception(f"Failed to generate embedding: {str(e)}")
     
     async def store_personality_profile(
@@ -154,25 +168,75 @@ class VectorService:
         
         return point_id
     
+    async def _rewrite_query_for_psychology(self, query_text: str) -> str:
+        """
+        Query rewriting: трансформация пользовательского текста
+        в психологические термины для лучшего семантического поиска.
+
+        Стоимость: ~$0.0001/вызов (GPT-4o-mini).
+        """
+        import time as _time
+        _start = _time.monotonic()
+        try:
+            response = await self.openai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{
+                    "role": "user",
+                    "content": (
+                        f'Пользователь написал: "{query_text}"\n'
+                        "Перепиши это сообщение, добавив психологические термины, "
+                        "Big Five измерения и связанные концепты.\n"
+                        "Используй для поиска по базе знаний о личности пользователя.\n"
+                        "Выход: 1-2 предложения с ключевыми психологическими терминами."
+                    )
+                }],
+                max_tokens=150,
+                temperature=0.3,
+            )
+            rewritten = response.choices[0].message.content.strip()
+
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            _usage = response.usage
+            record_ai_call("query_rewriter", "gpt-4o-mini",
+                           tokens_in=getattr(_usage, 'prompt_tokens', 0) or 0,
+                           tokens_out=getattr(_usage, 'completion_tokens', 0) or 0,
+                           duration_ms=(_time.monotonic() - _start) * 1000)
+
+            logger.info(f"🔄 Query rewritten: '{query_text[:50]}' → '{rewritten[:80]}'")
+            return rewritten
+        except Exception as e:
+            from selfology_bot.monitoring.beta_events import record_ai_call
+            record_ai_call("query_rewriter", "gpt-4o-mini", success=False,
+                           duration_ms=(_time.monotonic() - _start) * 1000, error=str(e)[:500])
+            logger.warning(f"Query rewriting failed, using original: {e}")
+            return query_text
+
     async def search_similar_personality_patterns(
         self,
         query_text: str,
         user_id: Optional[str] = None,
-        limit: int = 5
+        limit: int = 5,
+        rewrite_query: bool = True
     ) -> List[Dict[str, Any]]:
         """
         Search for similar personality patterns.
-        
+
         Args:
             query_text: Search query
             user_id: Limit to specific user (optional)
             limit: Number of results
-        
+            rewrite_query: Трансформировать запрос в психологические термины
+
         Returns:
             List of similar personality profiles
         """
-        
-        query_embedding = await self.generate_embedding(query_text)
+
+        # Query rewriting для лучшего семантического поиска
+        search_text = query_text
+        if rewrite_query and len(query_text) > 10:
+            search_text = await self._rewrite_query_for_psychology(query_text)
+
+        query_embedding = await self.generate_embedding(search_text)
         
         search_filter = None
         if user_id:
@@ -208,11 +272,17 @@ class VectorService:
         self,
         user_id: str,
         query_text: str,
-        limit: int = 10
+        limit: int = 10,
+        rewrite_query: bool = True
     ) -> List[Dict[str, Any]]:
         """Search user's chat history for relevant context"""
-        
-        query_embedding = await self.generate_embedding(query_text)
+
+        # Query rewriting для лучшего семантического поиска
+        search_text = query_text
+        if rewrite_query and len(query_text) > 10:
+            search_text = await self._rewrite_query_for_psychology(query_text)
+
+        query_embedding = await self.generate_embedding(search_text)
         
         search_filter = Filter(
             must=[

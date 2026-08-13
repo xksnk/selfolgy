@@ -1,56 +1,29 @@
 """
-Embedding Creator - Создание векторов для Qdrant
+Embedding Creator - Создание и управление векторами личности в Qdrant
 
-🧬 ПРИНЦИП: Многомерные embeddings для разных задач
-📊 АРХИТЕКТУРА: Инкрементальные обновления с сохранением истории
-⚡ ПРОИЗВОДИТЕЛЬНОСТЬ: Разные размерности под разные цели
-🔍 ПОИСК: Семантический поиск похожих личностей
+Архитектура (composition):
+- EmbeddingApiClient — OpenAI Embeddings API + кеш + retry
+- PersonalityEvolutionManager — стратегии обновления и breakthrough
+- EmbeddingCreator — оркестратор + Qdrant хранение
 """
 
 import logging
 import json
-import asyncio
-import hashlib
-from typing import Dict, Any, List, Optional, Tuple
+import os
+from typing import Dict, Any, List, Optional
 from datetime import datetime
-import numpy as np
 
-# Для работы с Qdrant
+# Qdrant
 try:
     from qdrant_client import QdrantClient
     from qdrant_client.http.models import Distance, VectorParams, PointStruct
     QDRANT_AVAILABLE = True
 except ImportError:
-    logger.warning("⚠️ qdrant-client not installed, embeddings will be disabled")
     QDRANT_AVAILABLE = False
 
-# Для работы с OpenAI
-try:
-    from openai import AsyncOpenAI
-    from openai import RateLimitError, APIError, APITimeoutError, APIConnectionError
-    OPENAI_AVAILABLE = True
-except ImportError:
-    logger = logging.getLogger(__name__)
-    logger.warning("⚠️ openai not installed, embeddings will be disabled")
-    OPENAI_AVAILABLE = False
-
-# Retry механизм
-try:
-    from tenacity import (
-        retry,
-        stop_after_attempt,
-        wait_exponential,
-        retry_if_exception_type,
-        before_sleep_log
-    )
-    TENACITY_AVAILABLE = True
-except ImportError:
-    logger = logging.getLogger(__name__)
-    logger.warning("⚠️ tenacity not installed, retry mechanism disabled")
-    TENACITY_AVAILABLE = False
-
-import os
 from .analysis_config import AnalysisConfig
+from .embedding_api import EmbeddingApiClient
+from .personality_evolution import PersonalityEvolutionManager
 
 logger = logging.getLogger(__name__)
 
@@ -66,96 +39,39 @@ class EmbeddingCreator:
     """
 
     def __init__(self):
-        """Инициализация creator"""
+        """Инициализация creator с composition"""
 
         self.config = AnalysisConfig()
 
-        # Конфигурация embeddings (из детального плана)
-        self.embedding_configs = {
-            "full_personality": {
-                "model": "text-embedding-3-large",
-                "dimensions": 3072,
-                "use_case": "deep_matching",
-                "cost_per_1k": 0.00013,
-                "collection": "personality_evolution"
-            },
+        # OpenAI API клиент (кеш + retry)
+        self.api = EmbeddingApiClient()
 
-            "standard_personality": {
-                "model": "text-embedding-3-small",
-                "dimensions": 1536,
-                "use_case": "daily_operations",
-                "cost_per_1k": 0.00002,
-                "collection": "personality_profiles"
-            },
-
-            "quick_match": {
-                "model": "text-embedding-3-small",
-                "dimensions": 512,
-                "use_case": "real_time_search",
-                "cost_per_1k": 0.00002,
-                "collection": "quick_match"
-            }
-        }
-
-        # Статистика embeddings
-        self.embedding_stats = {
-            "vectors_created": 0,
-            "vectors_updated": 0,
-            "total_cost": 0.0,
-            "avg_creation_time_ms": 0,
-            "api_calls_success": 0,
-            "api_calls_failed": 0,
-            "total_tokens_used": 0,
-            "cache_hits": 0,
-            "cache_misses": 0
-        }
-
-        # Semantic cache для идентичных текстов
-        self._embedding_cache = {}  # {text_hash: {"embedding": [...], "created_at": datetime}}
-        self._cache_ttl_hours = 24  # Cache TTL
-
-        # OpenAI client
-        self.openai_client = None
-        if OPENAI_AVAILABLE:
-            try:
-                api_key = os.getenv("OPENAI_API_KEY")
-                if not api_key:
-                    logger.error("❌ OPENAI_API_KEY not found in environment")
-                    raise ValueError("OPENAI_API_KEY is required for embeddings")
-
-                self.openai_client = AsyncOpenAI(
-                    api_key=api_key,
-                    timeout=30.0,  # 30 seconds timeout
-                    max_retries=0  # We handle retries ourselves with tenacity
-                )
-                logger.info("✅ OpenAI AsyncClient initialized for embeddings")
-            except Exception as e:
-                logger.error(f"❌ Failed to initialize OpenAI client: {e}")
-                self.openai_client = None
-        else:
-            logger.warning("⚠️ OpenAI client not available - embeddings will use mock")
-
-        # Коннекция к Qdrant
+        # Qdrant клиент
         self.qdrant_client = None
         if QDRANT_AVAILABLE:
             try:
-                # Получаем URL из environment
                 qdrant_url = os.getenv("QDRANT_URL", "http://localhost:6333")
-
-                # Для локального запуска корректируем URL
                 if "qdrant:6333" in qdrant_url:
                     qdrant_url = "http://localhost:6333"
-                    logger.info(f"🔧 Adjusted Qdrant URL for local run: {qdrant_url}")
-
                 self.qdrant_client = QdrantClient(url=qdrant_url)
                 logger.info(f"📈 Connected to Qdrant at {qdrant_url}")
             except Exception as e:
                 logger.error(f"❌ Failed to connect to Qdrant: {e}")
                 self.qdrant_client = None
-        else:
-            logger.warning("⚠️ Qdrant client not available - embeddings disabled")
 
-        logger.info("📈 EmbeddingCreator initialized with real OpenAI API integration")
+        # Менеджер эволюции личности (стратегии обновления)
+        self.evolution = PersonalityEvolutionManager(
+            config=self.config,
+            store_fn=self._store_vector_in_qdrant
+        )
+
+        # Статистика
+        self.embedding_stats = {
+            "vectors_created": 0,
+            "vectors_updated": 0,
+        }
+
+        logger.info("📈 EmbeddingCreator initialized")
 
     async def create_personality_vector(
         self,
@@ -187,8 +103,8 @@ class EmbeddingCreator:
                 logger.error(f"🔍 analysis_result structure: {json.dumps({k: type(v).__name__ for k, v in analysis_result.items()}, indent=2)}")
                 return False
 
-            # 2. Создаем embeddings разных уровней
-            embeddings = await self._create_multi_level_embeddings(summary_data, user_id)
+            # 2. Создаем embeddings разных уровней (с context-aware prefix)
+            embeddings = await self._create_multi_level_embeddings(summary_data, user_id, analysis_result)
 
             if not embeddings:
                 logger.error(f"❌ Failed to create embeddings for user {user_id}")
@@ -213,280 +129,86 @@ class EmbeddingCreator:
     async def _create_multi_level_embeddings(
         self,
         summary_data: Dict[str, str],
-        user_id: int
+        user_id: int,
+        analysis_result: Optional[Dict[str, Any]] = None
     ) -> Optional[Dict[str, Any]]:
-        """
-        Создание embeddings разных уровней детализации
-
-        Returns:
-            Dict с embeddings для разных коллекций
-        """
+        """Создание embeddings разных уровней детализации"""
 
         try:
             embeddings = {}
 
-            # 1. Standard embedding для основного профиля (1536D)
+            # Context-aware prefix для эмбеддингов (RAG best practice)
+            prefix = self._build_embedding_prefix(summary_data, analysis_result)
+
+            # 1. Standard (1536D) — основной профиль
             if "narrative" in summary_data:
-                standard_embedding = await self._create_openai_embedding(
-                    summary_data["narrative"],
-                    model="text-embedding-3-small",
-                    dimensions=1536
+                text = f"{prefix}\n{summary_data['narrative']}" if prefix else summary_data["narrative"]
+                emb = await self.api.create_embedding(
+                    text, model="text-embedding-3-small", dimensions=1536
                 )
-                if standard_embedding:
-                    embeddings["standard"] = standard_embedding
+                if emb:
+                    embeddings["standard"] = emb
 
-            # 2. Quick match embedding для быстрого поиска (512D)
+            # 2. Quick match (512D) — быстрый поиск
             if "nano" in summary_data:
-                quick_embedding = await self._create_openai_embedding(
-                    summary_data["embedding_prompt"] if "embedding_prompt" in summary_data else summary_data["nano"],
-                    model="text-embedding-3-small",
-                    dimensions=512  # Сжатый через параметры API
+                text = summary_data.get("embedding_prompt", summary_data["nano"])
+                if prefix:
+                    text = f"{prefix} {text}"
+                emb = await self.api.create_embedding(
+                    text, model="text-embedding-3-small", dimensions=512
                 )
-                if quick_embedding:
-                    embeddings["quick"] = quick_embedding
+                if emb:
+                    embeddings["quick"] = emb
 
-            # 3. Full embedding для детального анализа (3072D) - только для важных моментов
+            # 3. Full (3072D) — только для важных моментов
             if self._should_create_full_embedding(user_id, summary_data):
-                full_embedding = await self._create_openai_embedding(
-                    summary_data["narrative"] + " " + summary_data.get("structured", ""),
-                    model="text-embedding-3-large",
-                    dimensions=3072
+                text = summary_data["narrative"] + " " + summary_data.get("structured", "")
+                if prefix:
+                    text = f"{prefix}\n{text}"
+                emb = await self.api.create_embedding(
+                    text, model="text-embedding-3-large", dimensions=3072
                 )
-                if full_embedding:
-                    embeddings["full"] = full_embedding
+                if emb:
+                    embeddings["full"] = emb
 
-            logger.info(f"📊 Created {len(embeddings)} embedding levels")
+            logger.info(f"📊 Created {len(embeddings)} embedding levels (prefix: {'yes' if prefix else 'no'})")
             return embeddings if embeddings else None
 
         except Exception as e:
             logger.error(f"❌ Error creating multi-level embeddings: {e}")
             return None
 
-    def _get_cache_key(self, text: str, dimensions: int) -> str:
-        """Получить ключ кэша для текста и dimensions"""
-        # ВАЖНО: кэш должен учитывать dimensions, т.к. один текст может иметь разные векторы
-        combined = f"{text}_{dimensions}"
-        return hashlib.sha256(combined.encode('utf-8')).hexdigest()
-
-    def _get_cached_embedding(self, text: str, dimensions: int) -> Optional[List[float]]:
-        """Получить embedding из кэша если есть"""
-        cache_key = self._get_cache_key(text, dimensions)
-
-        if cache_key in self._embedding_cache:
-            cached = self._embedding_cache[cache_key]
-            created_at = cached["created_at"]
-
-            # Проверяем TTL
-            hours_passed = (datetime.now() - created_at).total_seconds() / 3600
-            if hours_passed < self._cache_ttl_hours:
-                self.embedding_stats["cache_hits"] += 1
-                logger.debug(f"✅ Cache hit for text (dimensions={dimensions}, hash: {cache_key[:8]}...)")
-                return cached["embedding"]
-            else:
-                # Удаляем устаревший кэш
-                del self._embedding_cache[cache_key]
-
-        self.embedding_stats["cache_misses"] += 1
-        return None
-
-    def _cache_embedding(self, text: str, embedding: List[float], dimensions: int):
-        """Сохранить embedding в кэш"""
-        cache_key = self._get_cache_key(text, dimensions)
-        self._embedding_cache[cache_key] = {
-            "embedding": embedding,
-            "created_at": datetime.now()
-        }
-        logger.debug(f"💾 Cached embedding (dimensions={dimensions}, hash: {cache_key[:8]}...)")
-
-    async def _create_openai_embedding(
+    def _build_embedding_prefix(
         self,
-        text: str,
-        model: str = "text-embedding-3-small",
-        dimensions: int = 1536
-    ) -> Optional[List[float]]:
-        """
-        Создание embedding через OpenAI API с retry механизмом
+        summary_data: Dict[str, str],
+        analysis_result: Optional[Dict[str, Any]] = None
+    ) -> str:
+        """Структурированный префикс для context-aware эмбеддингов"""
 
-        Args:
-            text: Текст для векторизации
-            model: Модель OpenAI (text-embedding-3-small или text-embedding-3-large)
-            dimensions: Размерность вектора
+        if not analysis_result:
+            return ""
 
-        Returns:
-            List[float] с вектором или None при ошибке
-        """
+        parts = []
 
-        # Валидация входных данных
-        if not text or not text.strip():
-            logger.warning("⚠️ Empty text provided for embedding, skipping")
-            return None
+        # Big Five scores как компактный префикс
+        traits = analysis_result.get("personality_traits", {}).get("big_five", {})
+        if traits:
+            scores = []
+            for k, v in traits.items():
+                val = v.get("score", v) if isinstance(v, dict) else v
+                if isinstance(val, (int, float)):
+                    scores.append(f"{k[:3].upper()}={val:.2f}")
+            if scores:
+                parts.append(f"[BIG5: {' '.join(scores)}]")
 
-        # Проверяем длину текста (OpenAI limit: 8191 tokens, ~32K characters)
-        if len(text) > 30000:
-            logger.warning(f"⚠️ Text too long ({len(text)} chars), truncating to 30000")
-            text = text[:30000]
+        # Домен вопроса
+        domain = analysis_result.get("processing_metadata", {}).get("question_domain", "")
+        if domain and domain != "unknown":
+            parts.append(f"[DOMAIN: {domain}]")
 
-        # Проверяем кэш (учитываем dimensions!)
-        cached = self._get_cached_embedding(text, dimensions)
-        if cached:
-            return cached
+        return " ".join(parts)
 
-        # Если OpenAI недоступен - используем mock
-        if not self.openai_client:
-            logger.warning("⚠️ OpenAI client not available, using mock embedding")
-            return await self._create_mock_embedding(text, dimensions)
-
-        # Вызываем реальный API с retry
-        try:
-            embedding = await self._call_openai_api_with_retry(text, model, dimensions)
-
-            if embedding:
-                # Кэшируем результат (с учетом dimensions!)
-                self._cache_embedding(text, embedding, dimensions)
-
-            return embedding
-
-        except Exception as e:
-            logger.error(f"❌ Failed to create embedding after all retries: {e}")
-            self.embedding_stats["api_calls_failed"] += 1
-
-            # Fallback на mock в случае критической ошибки
-            logger.warning("⚠️ Falling back to mock embedding due to API failure")
-            return await self._create_mock_embedding(text, dimensions)
-
-    async def _call_openai_api_with_retry(
-        self,
-        text: str,
-        model: str,
-        dimensions: int
-    ) -> Optional[List[float]]:
-        """
-        Вызов OpenAI API с retry механизмом через tenacity
-
-        Retry strategy:
-        - 3 попытки
-        - Exponential backoff: 1s, 2s, 4s
-        - Retry на RateLimitError, APIError, Timeout
-        """
-
-        if not TENACITY_AVAILABLE:
-            # Если tenacity не установлена - простой вызов без retry
-            return await self._call_openai_api(text, model, dimensions)
-
-        # Создаем retry decorator
-        @retry(
-            stop=stop_after_attempt(3),
-            wait=wait_exponential(multiplier=1, min=1, max=10),
-            retry=retry_if_exception_type((RateLimitError, APIError, APITimeoutError, APIConnectionError)),
-            before_sleep=before_sleep_log(logger, logging.WARNING),
-            reraise=True
-        )
-        async def _retry_wrapper():
-            return await self._call_openai_api(text, model, dimensions)
-
-        try:
-            return await _retry_wrapper()
-        except Exception as e:
-            logger.error(f"❌ All retry attempts exhausted: {e}")
-            return None
-
-    async def _call_openai_api(
-        self,
-        text: str,
-        model: str,
-        dimensions: int
-    ) -> Optional[List[float]]:
-        """
-        Прямой вызов OpenAI Embeddings API
-        """
-
-        start_time = datetime.now()
-
-        try:
-            logger.debug(f"🔄 Calling OpenAI API: model={model}, dimensions={dimensions}, text_length={len(text)}")
-
-            # Вызываем OpenAI API
-            response = await self.openai_client.embeddings.create(
-                model=model,
-                input=text,
-                dimensions=dimensions
-            )
-
-            # Извлекаем embedding
-            embedding = response.data[0].embedding
-
-            # Вычисляем метрики
-            elapsed_ms = (datetime.now() - start_time).total_seconds() * 1000
-
-            # Подсчет токенов (приблизительно: 1 token ≈ 4 characters)
-            estimated_tokens = len(text) // 4
-
-            # Подсчет стоимости
-            cost_config = self.embedding_configs.get("standard_personality")
-            if model == "text-embedding-3-large":
-                cost_config = self.embedding_configs.get("full_personality")
-
-            cost_per_1k = cost_config.get("cost_per_1k", 0.00002)
-            cost = (estimated_tokens / 1000) * cost_per_1k
-
-            # Обновляем статистику
-            self.embedding_stats["api_calls_success"] += 1
-            self.embedding_stats["total_cost"] += cost
-            self.embedding_stats["total_tokens_used"] += estimated_tokens
-
-            # Обновляем среднее время создания
-            total_calls = self.embedding_stats["api_calls_success"]
-            current_avg = self.embedding_stats["avg_creation_time_ms"]
-            self.embedding_stats["avg_creation_time_ms"] = (
-                (current_avg * (total_calls - 1) + elapsed_ms) / total_calls
-            )
-
-            logger.info(
-                f"✅ OpenAI embedding created: {dimensions}D, "
-                f"{elapsed_ms:.0f}ms, "
-                f"~{estimated_tokens} tokens, "
-                f"${cost:.6f}"
-            )
-
-            return embedding
-
-        except RateLimitError as e:
-            logger.warning(f"⚠️ OpenAI Rate Limit hit: {e}")
-            raise  # Пробросим для retry
-
-        except APITimeoutError as e:
-            logger.warning(f"⚠️ OpenAI API Timeout: {e}")
-            raise  # Пробросим для retry
-
-        except APIConnectionError as e:
-            logger.warning(f"⚠️ OpenAI Connection Error: {e}")
-            raise  # Пробросим для retry
-
-        except APIError as e:
-            logger.error(f"❌ OpenAI API Error: {e}")
-            raise  # Пробросим для retry
-
-        except Exception as e:
-            logger.error(f"❌ Unexpected error calling OpenAI API: {e}")
-            self.embedding_stats["api_calls_failed"] += 1
-            return None
-
-    async def _create_mock_embedding(self, text: str, dimensions: int) -> List[float]:
-        """
-        FALLBACK: Создание mock embedding (только когда API недоступен)
-        """
-        logger.debug(f"🎭 Creating mock embedding: {dimensions}D")
-
-        # Симуляция API call
-        await asyncio.sleep(0.05)
-
-        # Генерируем детерминированный вектор на основе текста
-        # (чтобы одинаковый текст давал одинаковый вектор)
-        seed = hash(text) % (2**32)
-        np.random.seed(seed)
-        mock_embedding = np.random.random(dimensions).tolist()
-
-        return mock_embedding
+    # === OpenAI API → EmbeddingApiClient (embedding_api.py) ===
 
     def _should_create_full_embedding(self, user_id: int, summary_data: Dict[str, str]) -> bool:
         """Определить нужен ли full embedding (3072D)"""
@@ -510,14 +232,22 @@ class EmbeddingCreator:
         try:
             current_time = datetime.now().isoformat()
 
-            # Метаданные для всех векторов
+            # Извлекаем Big Five как отдельные числовые поля для payload filtering
+            big_five_raw = analysis_result.get("personality_traits", {}).get("big_five", {})
+            indexed_big_five = {}
+            for trait_name in ["openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"]:
+                val = big_five_raw.get(trait_name, 0.5)
+                indexed_big_five[trait_name] = val.get("score", 0.5) if isinstance(val, dict) else val
+
+            # Метаданные для всех векторов (Big Five как indexed fields для гибридного поиска)
             base_payload = {
                 "user_id": user_id,
                 "created_at": current_time,
                 "analysis_version": "2.0",
                 "traits": analysis_result["personality_traits"],
                 "processing_metadata": analysis_result["processing_metadata"],
-                "quality_score": analysis_result["quality_metadata"]["overall_reliability"]
+                "quality_score": analysis_result["quality_metadata"]["overall_reliability"],
+                **indexed_big_five,  # Отдельные числовые поля для payload filtering
             }
 
             # 1. Standard profile в основной коллекции
@@ -578,305 +308,13 @@ class EmbeddingCreator:
         embeddings: Dict[str, List[float]],
         analysis_result: Dict[str, Any]
     ) -> bool:
-        """
-        Обновление существующих векторов с сохранением истории
-        """
+        """Делегирует в PersonalityEvolutionManager"""
+        return await self.evolution.update_existing_vectors(
+            user_id, embeddings, analysis_result,
+            get_profile_fn=self._get_current_profile
+        )
 
-        try:
-            logger.info(f"🔄 Updating existing vectors for user {user_id}")
-
-            # 1. Получаем текущий профиль
-            current_profile = await self._get_current_profile(user_id)
-
-            # 2. Вычисляем дельту изменений
-            if current_profile:
-                delta = self._calculate_personality_delta(current_profile, analysis_result)
-                logger.info(f"📊 Personality delta magnitude: {delta.get('magnitude', 0):.3f}")
-            else:
-                delta = {"magnitude": 1.0, "significant_changes": [], "first_profile": True}
-
-            # 3. Определяем стратегию обновления
-            if delta["magnitude"] > 0.3:
-                # Значительные изменения - сохраняем как breakthrough
-                await self._save_breakthrough_moment(user_id, current_profile, analysis_result, embeddings)
-                update_strategy = "breakthrough_merge"
-            elif delta["magnitude"] > 0.1:
-                # Средние изменения - адаптивное слияние
-                update_strategy = "adaptive_merge"
-            else:
-                # Малые изменения - простое взвешенное среднее
-                update_strategy = "weighted_average"
-
-            # 4. Применяем стратегию обновления
-            success = await self._apply_update_strategy(
-                user_id, embeddings, analysis_result, current_profile, update_strategy, delta
-            )
-
-            return success
-
-        except Exception as e:
-            logger.error(f"❌ Error updating vectors for user {user_id}: {e}")
-            return False
-
-    def _calculate_personality_delta(self, current_profile: Dict, new_analysis: Dict) -> Dict[str, Any]:
-        """Вычисление изменений в личности"""
-
-        try:
-            current_traits = current_profile.get("traits", {}).get("big_five", {})
-            new_traits = new_analysis.get("personality_traits", {}).get("big_five", {})
-
-            if not current_traits or not new_traits:
-                return {"magnitude": 1.0, "first_profile": True}
-
-            # Считаем евклидово расстояние между векторами черт
-            trait_differences = []
-            significant_changes = []
-
-            for trait in self.config.BIG_FIVE_TRAITS:
-                # Получаем значения - могут быть float или dict с "score"
-                old_raw = current_traits.get(trait, 0.5)
-                new_raw = new_traits.get(trait, 0.5)
-
-                # Извлекаем score если это dict
-                old_value = old_raw.get("score", 0.5) if isinstance(old_raw, dict) else old_raw
-                new_value = new_raw.get("score", 0.5) if isinstance(new_raw, dict) else new_raw
-
-                diff = abs(new_value - old_value)
-
-                trait_differences.append(diff)
-
-                # Значимые изменения (больше 0.1)
-                if diff > 0.1:
-                    direction = "увеличение" if new_value > old_value else "снижение"
-                    significant_changes.append({
-                        "trait": trait,
-                        "change": diff,
-                        "direction": direction,
-                        "old_value": old_value,
-                        "new_value": new_value
-                    })
-
-            magnitude = np.sqrt(sum(d**2 for d in trait_differences)) / len(trait_differences)
-
-            return {
-                "magnitude": magnitude,
-                "significant_changes": significant_changes,
-                "trait_differences": trait_differences,
-                "is_breakthrough": magnitude > 0.3,
-                "is_evolution": 0.1 < magnitude <= 0.3,
-                "is_minor_update": magnitude <= 0.1
-            }
-
-        except Exception as e:
-            logger.error(f"❌ Error calculating personality delta: {e}")
-            return {"magnitude": 0.0, "error": str(e)}
-
-    async def _save_breakthrough_moment(
-        self,
-        user_id: int,
-        current_profile: Optional[Dict],
-        analysis_result: Dict[str, Any],
-        embeddings: Dict[str, List[float]]
-    ) -> bool:
-        """
-        Сохранить момент прорыва в personality_evolution коллекцию
-
-        Args:
-            user_id: ID пользователя
-            current_profile: Текущий профиль (до изменений)
-            analysis_result: Результаты нового анализа
-            embeddings: Созданные векторы
-
-        Returns:
-            True если успешно сохранено
-        """
-        try:
-            logger.info(f"🌟 Saving breakthrough moment for user {user_id}")
-
-            # Используем timestamp как уникальный ID для snapshot
-            breakthrough_id = int(datetime.now().timestamp() * 1000)  # milliseconds
-
-            # Определяем какой вектор использовать для breakthrough
-            # Используем standard вектор (1536D) для отслеживания эволюции личности
-            vector_to_save = embeddings.get("standard")
-
-            if not vector_to_save:
-                logger.warning(f"⚠️ No standard (1536D) vector available - cannot save breakthrough moment")
-                return False
-
-            # Формируем payload с полной информацией о прорыве
-            payload = {
-                "user_id": user_id,
-                "created_at": datetime.now().isoformat(),
-                "snapshot_id": breakthrough_id,
-                "vector_type": "breakthrough_snapshot",
-                "is_milestone": True,
-
-                # Информация о прорыве
-                "breakthrough_info": {
-                    "magnitude": analysis_result.get("personality_traits", {}).get("magnitude", 0.3),
-                    "significant_changes": analysis_result.get("personality_traits", {}).get("significant_changes", []),
-                    "trigger_question": analysis_result.get("processing_metadata", {}).get("question_number"),
-                    "trigger_domain": analysis_result.get("processing_metadata", {}).get("question_domain")
-                },
-
-                # Snapshot личности на момент прорыва
-                "personality_snapshot": {
-                    "big_five": analysis_result.get("personality_traits", {}).get("big_five", {}),
-                    "dynamic_traits": analysis_result.get("personality_traits", {}).get("dynamic_traits", {}),
-                    "narrative": analysis_result.get("personality_summary", {}).get("narrative", "")
-                },
-
-                # Предыдущее состояние (если есть)
-                "previous_state": current_profile.get("traits", {}).get("big_five", {}) if current_profile else None
-            }
-
-            # Сохраняем в Qdrant
-            success = await self._store_vector_in_qdrant(
-                collection="personality_evolution",
-                point_id=breakthrough_id,
-                vector=vector_to_save,
-                payload=payload
-            )
-
-            if success:
-                logger.info(f"✅ Breakthrough moment saved with ID {breakthrough_id}")
-            else:
-                logger.error(f"❌ Failed to save breakthrough moment")
-
-            return success
-
-        except Exception as e:
-            logger.error(f"❌ Error saving breakthrough moment for user {user_id}: {e}")
-            return False
-
-    async def _apply_update_strategy(
-        self,
-        user_id: int,
-        embeddings: Dict[str, List[float]],
-        analysis_result: Dict[str, Any],
-        current_profile: Optional[Dict],
-        strategy: str,
-        delta: Dict[str, Any]
-    ) -> bool:
-        """Применение стратегии обновления векторов"""
-
-        try:
-            current_time = datetime.now().isoformat()
-
-            if strategy == "weighted_average":
-                # Простое взвешенное среднее для малых изменений
-                if current_profile and "standard" in embeddings:
-                    # Смешиваем старый и новый векторы (80% старый, 20% новый)
-                    old_vector = current_profile.get("vector", [])
-                    new_vector = embeddings["standard"]
-
-                    if len(old_vector) == len(new_vector):
-                        merged_vector = [
-                            0.8 * old + 0.2 * new
-                            for old, new in zip(old_vector, new_vector)
-                        ]
-                        embeddings["standard"] = merged_vector
-                        logger.info(f"🔄 Applied weighted average update")
-
-            elif strategy == "adaptive_merge":
-                # Адаптивное слияние с учетом уверенности
-                confidence = analysis_result["quality_metadata"]["overall_reliability"]
-                merge_weight = min(0.5, confidence * 0.6)  # Максимум 50% влияния нового
-
-                logger.info(f"🎯 Applied adaptive merge with weight {merge_weight:.2f}")
-
-            elif strategy == "breakthrough_merge":
-                # Сохраняем момент прорыва
-                logger.info(f"🌟 Applied breakthrough merge - milestone saved")
-
-            # Сохраняем обновленные векторы
-            success = await self._save_updated_vectors(
-                user_id, embeddings, analysis_result, current_time, strategy, delta
-            )
-
-            return success
-
-        except Exception as e:
-            logger.error(f"❌ Error applying update strategy {strategy}: {e}")
-            return False
-
-    async def _save_updated_vectors(
-        self,
-        user_id: int,
-        embeddings: Dict[str, List[float]],
-        analysis_result: Dict[str, Any],
-        timestamp: str,
-        strategy: str,
-        delta: Dict[str, Any]
-    ) -> bool:
-        """Сохранение обновленных векторов в Qdrant"""
-
-        try:
-            # Общие метаданные
-            base_payload = {
-                "user_id": user_id,
-                "updated_at": timestamp,
-                "update_strategy": strategy,
-                "personality_delta": delta,
-                "analysis_version": "2.0",
-                "traits": analysis_result["personality_traits"],
-                "summary": analysis_result["personality_summary"],
-                "quality_score": analysis_result["quality_metadata"]["overall_reliability"]
-            }
-
-            # Обновляем каждый тип вектора
-            updates_successful = []
-
-            # Standard profile
-            if "standard" in embeddings:
-                success = await self._store_vector_in_qdrant(
-                    collection="personality_profiles",
-                    point_id=user_id,
-                    vector=embeddings["standard"],
-                    payload={**base_payload, "vector_type": "current_profile"}
-                )
-                updates_successful.append(success)
-
-            # Quick match
-            if "quick" in embeddings:
-                success = await self._store_vector_in_qdrant(
-                    collection="quick_match",
-                    point_id=user_id,
-                    vector=embeddings["quick"],
-                    payload={
-                        **base_payload,
-                        "vector_type": "quick_search",
-                        "archetype": self._extract_archetype(analysis_result),
-                        "primary_domain": analysis_result["processing_metadata"]["question_domain"]
-                    }
-                )
-                updates_successful.append(success)
-
-            # Evolution snapshot (всегда создаем новый)
-            if "standard" in embeddings:
-                # ID должен быть integer или UUID - используем timestamp как уникальный ID
-                evolution_id = int(datetime.now().timestamp() * 1000)  # milliseconds
-                success = await self._store_vector_in_qdrant(
-                    collection="personality_evolution",
-                    point_id=evolution_id,
-                    vector=embeddings["standard"],  # Используем standard для истории
-                    payload={
-                        **base_payload,
-                        "user_id": user_id,  # Важно! ID пользователя для фильтрации
-                        "snapshot_id": evolution_id,
-                        "vector_type": "evolution_point",
-                        "delta_magnitude": delta["magnitude"],
-                        "significant_changes": delta["significant_changes"]
-                    }
-                )
-                updates_successful.append(success)
-
-            return all(updates_successful)
-
-        except Exception as e:
-            logger.error(f"❌ Error saving updated vectors: {e}")
-            return False
+    # === Evolution methods → PersonalityEvolutionManager (personality_evolution.py) ===
 
     async def _store_vector_in_qdrant(
         self,
@@ -916,20 +354,40 @@ class EmbeddingCreator:
     async def _get_current_profile(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Получение текущего профиля пользователя из Qdrant"""
 
-        try:
-            # MOCK для разработки
-            # В реальной системе:
-            # result = await self.qdrant_client.retrieve(
-            #     collection_name="personality_profiles",
-            #     ids=[user_id]
-            # )
-            # return result[0].payload if result else None
+        if not self.qdrant_client:
+            return None
 
-            # Симуляция отсутствия профиля для новых пользователей
+        try:
+            from qdrant_client.http import models
+
+            results = self.qdrant_client.scroll(
+                collection_name="personality_profiles",
+                scroll_filter=models.Filter(
+                    must=[models.FieldCondition(
+                        key="user_id",
+                        match=models.MatchValue(value=user_id)
+                    )]
+                ),
+                limit=1,
+                with_vectors=True,
+                with_payload=True
+            )
+            points, _ = results
+
+            if points:
+                point = points[0]
+                profile = {
+                    "vector": point.vector,
+                    "traits": point.payload.get("traits", {}),
+                    **point.payload
+                }
+                logger.info(f"📊 Loaded existing profile for user {user_id} from Qdrant")
+                return profile
+
             return None
 
         except Exception as e:
-            logger.error(f"❌ Error getting current profile for user {user_id}: {e}")
+            logger.warning(f"⚠️ Не удалось получить профиль user {user_id}: {e}")
             return None
 
     async def search_similar_personalities(
@@ -1071,7 +529,7 @@ class EmbeddingCreator:
             try:
                 structured_data = json.loads(structured)
                 return structured_data.get("archetype", "Неопределенный Тип")
-            except:
+            except (json.JSONDecodeError, ValueError):
                 pass
 
         # Fallback из traits
@@ -1092,27 +550,26 @@ class EmbeddingCreator:
         return "Развивающаяся Личность"
 
     async def get_embedding_stats(self) -> Dict[str, Any]:
-        """Получить статистику создания векторов"""
+        """Получить объединенную статистику"""
 
-        total_calls = self.embedding_stats["api_calls_success"] + self.embedding_stats["api_calls_failed"]
+        api_stats = self.api.stats
+        total_calls = api_stats["api_calls_success"] + api_stats["api_calls_failed"]
 
         return {
             **self.embedding_stats,
+            **api_stats,
             "collections_status": await self._get_collections_status(),
             "cost_per_vector": (
-                self.embedding_stats["total_cost"] / max(1, self.embedding_stats["vectors_created"])
+                api_stats["total_cost"] / max(1, self.embedding_stats["vectors_created"])
             ),
             "efficiency_metrics": {
                 "success_rate": (
-                    self.embedding_stats["api_calls_success"] / max(1, total_calls)
+                    api_stats["api_calls_success"] / max(1, total_calls)
                 ) * 100,
                 "cache_hit_rate": (
-                    self.embedding_stats["cache_hits"] /
-                    max(1, self.embedding_stats["cache_hits"] + self.embedding_stats["cache_misses"])
+                    api_stats["cache_hits"] /
+                    max(1, api_stats["cache_hits"] + api_stats["cache_misses"])
                 ) * 100,
-                "avg_cost_per_call": (
-                    self.embedding_stats["total_cost"] / max(1, self.embedding_stats["api_calls_success"])
-                ),
                 "total_api_calls": total_calls
             }
         }
@@ -1120,9 +577,19 @@ class EmbeddingCreator:
     async def _get_collections_status(self) -> Dict[str, Any]:
         """Получить статус коллекций Qdrant"""
 
-        # MOCK для разработки
-        return {
-            "personality_profiles": {"count": 0, "size": "1536D"},
-            "quick_match": {"count": 0, "size": "512D"},
-            "personality_evolution": {"count": 0, "size": "1536D"}
-        }
+        if not self.qdrant_client:
+            return {"error": "Qdrant client not available"}
+
+        from qdrant_client.http import models
+
+        status = {}
+        for name in ["personality_profiles", "quick_match", "personality_evolution"]:
+            try:
+                # scroll с пустым фильтром для проверки доступности
+                points, _ = self.qdrant_client.scroll(
+                    collection_name=name, limit=0, with_payload=False
+                )
+                status[name] = {"status": "available"}
+            except Exception:
+                status[name] = {"status": "not_found"}
+        return status

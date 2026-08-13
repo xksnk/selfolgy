@@ -9,6 +9,7 @@ System Diagnostics - Проверка целостности всей систе
 4. Consistency между PostgreSQL и Qdrant
 """
 
+import os
 import asyncio
 import asyncpg
 import aiohttp
@@ -22,7 +23,7 @@ class SystemDiagnostics:
             "host": "localhost",
             "port": 5432,
             "user": "n8n",
-            "password": "sS67wM+1zMBRFHAW4kj9HwFl5J6+veo7Nirx0/I+oiU=",
+            "password": os.getenv("DB_PASSWORD", ""),
             "database": "n8n"
         }
         self.qdrant_url = "http://localhost:6333"
